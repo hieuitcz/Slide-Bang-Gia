@@ -123,6 +123,7 @@ void main() {
     expect(find.text('Loại tiền 5', skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
+    // Cho timer chẩn đoán màn hình (150ms) chạy hết.
+    await tester.pump(const Duration(milliseconds: 300));
   });
 }
