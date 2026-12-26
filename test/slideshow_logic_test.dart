@@ -35,8 +35,10 @@ void main() {
         await File('${dir.path}/sub/d.jpg').writeAsString('x');
         final files = listImageFiles(dir);
         // pathSegments cua uri dung '/' ca tren Windows lan Linux.
-        expect(files.map((f) => f.uri.pathSegments.last).toList(),
-            ['a.JPG', 'b.png']);
+        expect(files.map((f) => f.uri.pathSegments.last).toList(), [
+          'a.JPG',
+          'b.png',
+        ]);
       } finally {
         await dir.delete(recursive: true);
       }
@@ -110,44 +112,101 @@ void main() {
         secondsPerImage: 12,
         autostart: true,
       );
-      final back = parseSettingsJson(settingsToJson(settings),
-          userProfile: r'C:\Users\Test');
+      final back = parseSettingsJson(
+        settingsToJson(settings),
+        userProfile: r'C:\Users\Test',
+      );
       expect(back.folder, r'C:\Anh');
       expect(back.secondsPerImage, 12);
       expect(back.autostart, isTrue);
+      expect(back.eurBuy, defaultEurBuy);
+      expect(back.chfSell, defaultChfSell);
+    });
+
+    test('ti gia sua roi ghi/doc lai du nguyen', () {
+      const settings = AppSettings(
+        folder: r'C:\Anh',
+        secondsPerImage: 10,
+        autostart: false,
+        eurBuy: 23.5,
+        eurSell: 24.9,
+        chfBuy: 25.1,
+      );
+      final back = parseSettingsJson(settingsToJson(settings));
+      expect(back.eurBuy, 23.5);
+      expect(back.eurSell, 24.9);
+      expect(back.chfBuy, 25.1);
+      expect(back.usdBuy, defaultUsdBuy);
     });
 
     test('json hong hoac thieu thi ve mac dinh, khong nem loi', () {
-      final bad = parseSettingsJson('khong phai json',
-          userProfile: r'C:\Users\Test');
+      final bad = parseSettingsJson(
+        'khong phai json',
+        userProfile: r'C:\Users\Test',
+      );
       expect(bad.folder, r'C:\Users\Test\Pictures\BangGia');
       expect(bad.secondsPerImage, 10);
       expect(bad.autostart, isFalse);
 
-      final partial = parseSettingsJson('{"secondsPerImage": 999}',
-          userProfile: r'C:\Users\Test');
+      final partial = parseSettingsJson(
+        '{"secondsPerImage": 999}',
+        userProfile: r'C:\Users\Test',
+      );
       expect(partial.secondsPerImage, 60);
     });
   });
 
   group('defaultImageFolder', () {
     test('mac dinh la Pictures/BangGia', () {
-      expect(defaultImageFolder(r'C:\Users\Hieu'),
-          r'C:\Users\Hieu\Pictures\BangGia');
+      expect(
+        defaultImageFolder(r'C:\Users\Hieu'),
+        r'C:\Users\Hieu\Pictures\BangGia',
+      );
+    });
+  });
+
+  group('ti gia', () {
+    test('parseRate chap nhan dau phay va dau cham', () {
+      expect(parseRate('23,50'), 23.5);
+      expect(parseRate('23.50'), 23.5);
+      expect(parseRate(' 24 '), 24);
+      expect(parseRate('abc'), isNull);
+      expect(parseRate('0'), isNull);
+      expect(parseRate('-1'), isNull);
+      expect(parseRate(''), isNull);
+    });
+
+    test('formatRate 2 so thap phan dau phay', () {
+      expect(formatRate(23), '23,00');
+      expect(formatRate(24.44), '24,44');
+      expect(formatRate(20.9), '20,90');
+    });
+
+    test('formatBoardDate dd.MM.yyyy', () {
+      expect(formatBoardDate(DateTime(2026, 12, 26)), '26.12.2026');
+      expect(formatBoardDate(DateTime(2027, 1, 5)), '05.01.2027');
     });
   });
 
   group('autostart args', () {
     test('lenh reg dung dang, khong doi duong dan co khoang trang', () {
-      expect(autostartQueryArgs(),
-          ['query', r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run',
-            '/v', 'SlideBangGia']);
+      expect(autostartQueryArgs(), [
+        'query',
+        r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run',
+        '/v',
+        'SlideBangGia',
+      ]);
       expect(
-          autostartEnableArgs(r'C:\Program Files\Slide\app.exe'),
-          contains(r'"C:\Program Files\Slide\app.exe"'));
-      expect(autostartDisableArgs(),
-          ['delete', r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run',
-            '/v', 'SlideBangGia', '/f']);
+        autostartEnableArgs(r'C:\Program Files\Slide\app.exe'),
+        contains(r'"C:\Program Files\Slide\app.exe"'),
+      );
+      expect(autostartDisableArgs(), [
+        'delete',
+        r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run',
+        '/v',
+        'SlideBangGia',
+        '/f',
+      ]);
     });
   });
 }

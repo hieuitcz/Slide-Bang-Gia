@@ -2,7 +2,7 @@
 # trên màn 2 (tivi cắm HDMI vào máy tính). Ảnh lấy từ 1 thư mục trên máy.
 # Chỉ chạy trên Windows.
 name: slide_bang_gia
-description: "App chạy slide ảnh quảng cáo toàn màn hình trên màn hình thứ 2 (tivi)"
+description: "App hiện bảng tỉ giá toàn màn hình trên màn hình thứ 2 (tivi), sửa tỉ giá trong app"
 publish_to: 'none'
 
 # Số phiên bản: CI truyền --build-name=1.0.<số bản> khi build.
@@ -26,9 +26,6 @@ dependencies:
   window_manager: ^0.5.2
   ffi: ^2.1.0
 
-  # Chọn thư mục ảnh (hộp thoại chọn thư mục của Windows).
-  file_selector: ^1.0.0
-
   # Đường dẫn lưu cài đặt local (AppData trên Windows).
   path_provider: ^2.1.5
   tray_manager: ^0.5.3
@@ -45,8 +42,6 @@ flutter:
   assets:
     # Icon khay hệ thống (.ico) — tray_manager đọc từ flutter_assets.
     - assets/icon/app_icon.ico
-    # Ảnh bảng tỉ giá mặc định, chép vào thư mục ảnh khi thư mục trống.
-    - assets/bang_gia_mac_dinh.jpg
 
   # Font Lexend giống app chấm công Gio-Lam (giấy phép SIL OFL).
   # LƯU Ý: file .ttf KHÔNG lưu trong repo (cơ chế đẩy code chỉ nhận

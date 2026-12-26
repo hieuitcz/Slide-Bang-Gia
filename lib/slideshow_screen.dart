@@ -6,9 +6,7 @@
 // lặp vô hạn. Phong cách iOS của app chấm công Gio-Lam (nền
 // #F2F2F7, thẻ trắng bo 20, tông indigo/blue/teal, font Lexend).
 import 'dart:async';
-import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'autostart.dart';
 import 'display_geometry.dart';
 import 'ios_theme.dart';
+import 'rate_board.dart';
 import 'screen_setup.dart';
 import 'settings_store.dart';
 import 'slideshow_logic.dart';
@@ -35,13 +34,9 @@ class SlideshowScreen extends StatefulWidget {
 
 class _SlideshowScreenState extends State<SlideshowScreen> {
   late AppSettings _settings;
-  List<File> _files = [];
-  int _index = 0;
-  int _elapsed = 0;
-  bool _paused = false;
   bool _showHint = true;
-  Timer? _tickTimer;
-  Timer? _rescanTimer;
+  DateTime _today = DateTime.now();
+  Timer? _dateTimer;
   Timer? _hintTimer;
 
   @override
@@ -49,21 +44,14 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     super.initState();
     _settings = widget.initialSettings;
     windowModeNotifier.addListener(_onModeChanged);
-    _rescan(keepIndex: false);
-    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_paused ||
-          _files.isEmpty ||
-          windowModeNotifier.value == WindowMode.settings) {
-        return;
+    // Kiểm tra mỗi phút: sang ngày mới thì ngày trên bảng tự đổi.
+    _dateTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      final now = DateTime.now();
+      if (now.day != _today.day ||
+          now.month != _today.month ||
+          now.year != _today.year) {
+        if (mounted) setState(() => _today = now);
       }
-      _elapsed++;
-      if (_elapsed >= _settings.secondsPerImage) {
-        _elapsed = 0;
-        _goTo(nextIndex(_index, _files.length));
-      }
-    });
-    _rescanTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _rescan(keepIndex: true);
     });
     _hintTimer = Timer(const Duration(seconds: 8), () {
       if (mounted) setState(() => _showHint = false);
@@ -77,46 +65,9 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
   @override
   void dispose() {
     windowModeNotifier.removeListener(_onModeChanged);
-    _tickTimer?.cancel();
-    _rescanTimer?.cancel();
+    _dateTimer?.cancel();
     _hintTimer?.cancel();
     super.dispose();
-  }
-
-  /// Quét lại thư mục ảnh. Danh sách đổi thì cập nhật màn hình;
-  /// chỉ số cũ quá dài thì quay về ảnh đầu.
-  void _rescan({required bool keepIndex}) {
-    final files = listImageFiles(Directory(_settings.folder));
-    final changed =
-        files.length != _files.length ||
-        !files.asMap().entries.every(
-          (e) => _files.length > e.key && _files[e.key].path == e.value.path,
-        );
-    if (!changed && keepIndex) return;
-    setState(() {
-      _files = files;
-      if (_files.isEmpty) {
-        _index = 0;
-      } else if (!keepIndex || _index >= _files.length) {
-        _index = 0;
-      }
-      _elapsed = 0;
-    });
-  }
-
-  void _goTo(int index) {
-    if (_files.isEmpty) return;
-    setState(() {
-      _index = index;
-      _elapsed = 0;
-    });
-    // Tải trước ảnh kế để chuyển ảnh không bị khựng.
-    final next = _files[nextIndex(_index, _files.length)];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        precacheImage(FileImage(next), context);
-      }
-    });
   }
 
   /// Mở Cài đặt: cửa sổ nhỏ ở giữa màn hình chính (máy tính).
@@ -139,21 +90,13 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     if (!mounted) return;
     setState(() {
       _settings = next;
-      _elapsed = 0;
+      _today = DateTime.now();
     });
-    _rescan(keepIndex: false);
     if (!ok || !autostartOk) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Lưu chưa xong — thử lại sau.')),
       );
     }
-  }
-
-  Future<void> _pickFolder() async {
-    final path = await getDirectoryPath();
-    if (path == null || !mounted) return;
-    final next = _settings.copyWith(folder: path);
-    await _saveSettings(next);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -168,18 +111,6 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
         } else {
           _openSettings();
         }
-        return KeyEventResult.handled;
-      case LogicalKeyboardKey.arrowRight:
-        if (inSettings) return KeyEventResult.ignored;
-        _goTo(nextIndex(_index, _files.length));
-        return KeyEventResult.handled;
-      case LogicalKeyboardKey.arrowLeft:
-        if (inSettings) return KeyEventResult.ignored;
-        _goTo(prevIndex(_index, _files.length));
-        return KeyEventResult.handled;
-      case LogicalKeyboardKey.space:
-        if (inSettings) return KeyEventResult.ignored;
-        setState(() => _paused = !_paused);
         return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -209,15 +140,8 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (_files.isEmpty)
-              _EmptyState(
-                folder: _settings.folder,
-                onPickFolder: _pickFolder,
-                onOpenSettings: _openSettings,
-              )
-            else
-              _SlideshowImage(file: _files[_index]),
-            if (_files.isNotEmpty && _showHint)
+            RateBoard(settings: _settings, date: _today),
+            if (_showHint)
               Positioned(
                 left: 0,
                 right: 0,
@@ -233,166 +157,13 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
-                      'Esc: Cài đặt  ·  ← →: đổi ảnh  ·  Space: tạm dừng  ·  Alt+F4: thu xuống khay',
+                      'Esc: Cài đặt tỉ giá  ·  Alt+F4: thu xuống khay',
                       style: TextStyle(fontSize: 13, color: Colors.white),
                     ),
                   ),
                 ),
               ),
-            if (_files.isNotEmpty && _paused)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 72,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Tạm dừng — nhấn Space để chạy tiếp',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 1 ảnh phủ kín màn hình, chuyển mờ dần 1 giây khi đổi ảnh.
-class _SlideshowImage extends StatelessWidget {
-  final File file;
-  const _SlideshowImage({required this.file});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black,
-      child: AnimatedSwitcher(
-        duration: const Duration(seconds: 1),
-        transitionBuilder: (child, animation) =>
-            FadeTransition(opacity: animation, child: child),
-        child: Image.file(
-          file,
-          key: ValueKey(file.path),
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black),
-        ),
-      ),
-    );
-  }
-}
-
-/// Màn chờ kiểu iOS khi thư mục chưa có ảnh: nền #F2F2F7, thẻ trắng
-/// bo 20, nút gradient — không bao giờ crash vì thư mục trống/thiếu.
-class _EmptyState extends StatelessWidget {
-  final String folder;
-  final VoidCallback onPickFolder;
-  final VoidCallback onOpenSettings;
-  const _EmptyState({
-    required this.folder,
-    required this.onPickFolder,
-    required this.onOpenSettings,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: iosPageBg,
-      alignment: Alignment.center,
-      child: SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: AppCard(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(
-                    child: IconTile(icon: Icons.photo_library, tint: iosIndigo),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Chưa có ảnh trong thư mục',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: iosLabel,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    folder,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, color: iosSecondary),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Copy ảnh vào thư mục này là tự chạy.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 15, color: iosLabel),
-                  ),
-                  const SizedBox(height: 20),
-                  PrimaryButton(
-                    label: 'Chọn thư mục khác',
-                    icon: Icons.folder_open,
-                    onPressed: onPickFolder,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TintedButton(
-                          label: 'Mở thư mục',
-                          icon: Icons.folder,
-                          tint: iosBlue,
-                          onPressed: () {
-                            try {
-                              Process.run('explorer', [folder]);
-                            } catch (_) {}
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TintedButton(
-                          label: 'Cài đặt',
-                          icon: Icons.settings,
-                          tint: iosIndigo,
-                          onPressed: onOpenSettings,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Nhấn Esc để mở Cài đặt',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: iosSecondary),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -466,8 +237,8 @@ class _SettingsForm extends StatefulWidget {
 }
 
 class _SettingsFormState extends State<_SettingsForm> {
-  late String _folder;
-  late double _seconds;
+  // Ô nhập tỉ giá mua/bán của 4 loại tiền.
+  late final Map<String, TextEditingController> _rateControllers;
   late bool _autostart;
   late String _displayMode;
   List<WinDisplayInfo> _displays = [];
@@ -475,16 +246,23 @@ class _SettingsFormState extends State<_SettingsForm> {
   WindowMode _mode = WindowMode.settings;
   int _presentDisplayIndex = 0;
   bool? _taskbarHidden;
-  int _imageCount = 0;
 
   @override
   void initState() {
     super.initState();
-    _folder = widget.settings.folder;
-    _seconds = widget.settings.secondsPerImage.toDouble();
+    final st = widget.settings;
+    _rateControllers = {
+      'eurBuy': TextEditingController(text: formatRate(st.eurBuy)),
+      'eurSell': TextEditingController(text: formatRate(st.eurSell)),
+      'usdBuy': TextEditingController(text: formatRate(st.usdBuy)),
+      'usdSell': TextEditingController(text: formatRate(st.usdSell)),
+      'gbpBuy': TextEditingController(text: formatRate(st.gbpBuy)),
+      'gbpSell': TextEditingController(text: formatRate(st.gbpSell)),
+      'chfBuy': TextEditingController(text: formatRate(st.chfBuy)),
+      'chfSell': TextEditingController(text: formatRate(st.chfSell)),
+    };
     _autostart = widget.settings.autostart;
     _displayMode = widget.settings.displayMode;
-    _refreshImageCount();
     _loadDisplays();
   }
 
@@ -504,28 +282,43 @@ class _SettingsFormState extends State<_SettingsForm> {
     }
   }
 
-  void _refreshImageCount() {
-    try {
-      _imageCount = listImageFiles(Directory(_folder)).length;
-    } catch (_) {
-      _imageCount = 0;
+  @override
+  void dispose() {
+    for (final c in _rateControllers.values) {
+      c.dispose();
     }
+    super.dispose();
   }
 
-  Future<void> _pickFolder() async {
-    final path = await getDirectoryPath();
-    if (path != null && mounted) {
-      setState(() {
-        _folder = path;
-        _refreshImageCount();
-      });
+  /// Bấm Lưu: đọc 8 ô tỉ giá, ô nào sai thì báo và không lưu.
+  void _onSavePressed() {
+    final rates = <String, double>{};
+    for (final entry in _rateControllers.entries) {
+      final value = parseRate(entry.value.text);
+      if (value == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tỉ giá chưa đúng — nhập số như 23,50 rồi Lưu lại.'),
+          ),
+        );
+        return;
+      }
+      rates[entry.key] = value;
     }
-  }
-
-  void _changeSeconds(int delta) {
-    setState(() {
-      _seconds = clampSeconds(_seconds.round() + delta).toDouble();
-    });
+    widget.onSave(
+      widget.settings.copyWith(
+        autostart: _autostart,
+        displayMode: _displayMode,
+        eurBuy: rates['eurBuy'],
+        eurSell: rates['eurSell'],
+        usdBuy: rates['usdBuy'],
+        usdSell: rates['usdSell'],
+        gbpBuy: rates['gbpBuy'],
+        gbpSell: rates['gbpSell'],
+        chfBuy: rates['chfBuy'],
+        chfSell: rates['chfSell'],
+      ),
+    );
   }
 
   String _displayModeTitle() {
@@ -596,34 +389,43 @@ class _SettingsFormState extends State<_SettingsForm> {
           const SizedBox(height: 16),
           Container(height: 1, color: iosBorder),
           const SizedBox(height: 16),
-          const _SectionTitle('ẢNH'),
+          const _SectionTitle('TỈ GIÁ'),
           AppCard(
             radius: 18,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
-                _SettingsRow(
-                  icon: Icons.folder_open,
-                  tint: iosIndigo,
-                  title: 'Thư mục ảnh',
-                  subtitle: shortenMiddle(_folder),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: iosSecondary,
-                  ),
-                  onTap: _pickFolder,
+                _RateEditRow(
+                  label: 'Euro (EUR)',
+                  buyController: _rateControllers['eurBuy']!,
+                  sellController: _rateControllers['eurSell']!,
                 ),
                 const _RowDivider(),
-                _SettingsRow(
-                  icon: Icons.photo_library,
-                  tint: iosBlue,
-                  title: 'Ảnh trong thư mục',
-                  trailing: Text(
-                    '$_imageCount ảnh',
-                    style: const TextStyle(fontSize: 15, color: iosSecondary),
-                  ),
+                _RateEditRow(
+                  label: 'Đô la Mỹ (USD)',
+                  buyController: _rateControllers['usdBuy']!,
+                  sellController: _rateControllers['usdSell']!,
+                ),
+                const _RowDivider(),
+                _RateEditRow(
+                  label: 'Bảng Anh (GBP)',
+                  buyController: _rateControllers['gbpBuy']!,
+                  sellController: _rateControllers['gbpSell']!,
+                ),
+                const _RowDivider(),
+                _RateEditRow(
+                  label: 'Franc Thụy Sĩ (CHF)',
+                  buyController: _rateControllers['chfBuy']!,
+                  sellController: _rateControllers['chfSell']!,
                 ),
               ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: Text(
+              'Sửa giá xong bấm Lưu — bảng trên tivi đổi ngay, ngày tự theo ngày hiện tại.',
+              style: TextStyle(fontSize: 13, color: iosSecondary),
             ),
           ),
           const SizedBox(height: 14),
@@ -655,60 +457,6 @@ class _SettingsFormState extends State<_SettingsForm> {
                     onTap: () => setState(() => _displayMode = '${i + 1}'),
                   ),
                 ],
-                const _RowDivider(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          const IconTile(icon: Icons.timer, tint: iosBlue),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'Thời gian mỗi ảnh',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: iosLabel,
-                              ),
-                            ),
-                          ),
-                          _StepButton(
-                            icon: Icons.remove,
-                            onPressed: () => _changeSeconds(-1),
-                          ),
-                          const SizedBox(width: 10),
-                          SizedBox(
-                            width: 78,
-                            child: Text(
-                              '${_seconds.round()} giây',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: iosIndigo,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          _StepButton(
-                            icon: Icons.add,
-                            onPressed: () => _changeSeconds(1),
-                          ),
-                        ],
-                      ),
-                      CupertinoSlider(
-                        value: _seconds,
-                        min: minSecondsPerImage.toDouble(),
-                        max: maxSecondsPerImage.toDouble(),
-                        divisions: maxSecondsPerImage - minSecondsPerImage,
-                        activeColor: iosIndigo,
-                        onChanged: (v) => setState(() => _seconds = v),
-                      ),
-                    ],
-                  ),
-                ),
                 const _RowDivider(),
                 // Chẩn đoán màn hình (số thật từ Win32, để user đọc
                 // cho em khi vẫn lỗi): từng màn hình phát hiện
@@ -862,16 +610,7 @@ class _SettingsFormState extends State<_SettingsForm> {
           PrimaryButton(
             label: 'Lưu',
             icon: Icons.check,
-            onPressed: () {
-              widget.onSave(
-                AppSettings(
-                  folder: _folder,
-                  secondsPerImage: _seconds.round(),
-                  autostart: _autostart,
-                  displayMode: _displayMode,
-                ),
-              );
-            },
+            onPressed: _onSavePressed,
           ),
           const SizedBox(height: 12),
           const Text(
@@ -986,24 +725,84 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-/// Nút − / + của stepper thời gian: vuông bo 10, nền xám nhạt.
-class _StepButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onPressed;
-  const _StepButton({required this.icon, required this.onPressed});
+/// 1 dòng sửa tỉ giá: tên loại tiền + ô Mua + ô Bán.
+class _RateEditRow extends StatelessWidget {
+  final String label;
+  final TextEditingController buyController;
+  final TextEditingController sellController;
+  const _RateEditRow({
+    required this.label,
+    required this.buyController,
+    required this.sellController,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: iosPageBg,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, size: 18, color: iosIndigo),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: iosLabel,
+              ),
+            ),
+          ),
+          _RateField(label: 'Mua', controller: buyController),
+          const SizedBox(width: 10),
+          _RateField(label: 'Bán', controller: sellController),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ô nhập 1 tỉ giá, nhãn nhỏ phía trên.
+class _RateField extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  const _RateField({required this.label, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 96,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: iosSecondary),
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: iosIndigo,
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 10,
+              ),
+              filled: true,
+              fillColor: iosPageBg,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

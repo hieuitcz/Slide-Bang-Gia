@@ -20,9 +20,7 @@ const int maxSecondsPerImage = 60;
 
 /// Thư mục ảnh mặc định: %USERPROFILE%\Pictures\BangGia.
 String defaultImageFolder(String userProfile) {
-  final home = userProfile.isEmpty
-      ? Directory.current.path
-      : userProfile;
+  final home = userProfile.isEmpty ? Directory.current.path : userProfile;
   return '$home\\Pictures\\BangGia';
 }
 
@@ -56,8 +54,7 @@ List<File> listImageFiles(Directory dir) {
         .whereType<File>()
         .where((f) => isImageFile(f.path))
         .toList();
-    files.sort((a, b) =>
-        a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+    files.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
     return files;
   } catch (_) {
     return const [];
@@ -105,18 +102,68 @@ String parseDisplayMode(dynamic value) {
 /// Chế độ chọn màn hình, dùng chung với screen_setup.dart.
 const String displayModeAuto = 'auto';
 
+/// Tỉ giá mặc định của bảng TONY POTRAVINY (26.12.2026).
+const double defaultEurBuy = 23.00;
+const double defaultEurSell = 24.44;
+const double defaultUsdBuy = 20.00;
+const double defaultUsdSell = 22.90;
+const double defaultGbpBuy = 27.29;
+const double defaultGbpSell = 29.29;
+const double defaultChfBuy = 25.02;
+const double defaultChfSell = 26.45;
+
+/// Đọc tỉ giá người dùng nhập: chấp nhận dấu phẩy hoặc dấu chấm
+/// thập phân ("23,5" / "23.5"). Không đọc được hoặc <= 0 thì null.
+double? parseRate(String text) {
+  final value = double.tryParse(text.trim().replaceAll(',', '.'));
+  if (value == null || value <= 0) return null;
+  return value;
+}
+
+/// Hiện tỉ giá kiểu Séc: 2 số thập phân, dấu phẩy ("23,00").
+String formatRate(double value) =>
+    value.toStringAsFixed(2).replaceAll('.', ',');
+
+/// Ngày hiện trên bảng: dd.MM.yyyy theo ngày hiện tại của máy.
+String formatBoardDate(DateTime date) {
+  final d = date.day.toString().padLeft(2, '0');
+  final m = date.month.toString().padLeft(2, '0');
+  return '$d.$m.${date.year}';
+}
+
+double _rateFromJson(dynamic value, double fallback) {
+  if (value is num && value > 0) return value.toDouble();
+  return fallback;
+}
+
 /// Cài đặt của app. fromJson chấp nhận thiếu/sai kiểu thì về mặc định.
 class AppSettings {
   final String folder;
   final int secondsPerImage;
   final bool autostart;
   final String displayMode;
+  final double eurBuy;
+  final double eurSell;
+  final double usdBuy;
+  final double usdSell;
+  final double gbpBuy;
+  final double gbpSell;
+  final double chfBuy;
+  final double chfSell;
 
   const AppSettings({
     required this.folder,
     required this.secondsPerImage,
     required this.autostart,
     this.displayMode = displayModeAuto,
+    this.eurBuy = defaultEurBuy,
+    this.eurSell = defaultEurSell,
+    this.usdBuy = defaultUsdBuy,
+    this.usdSell = defaultUsdSell,
+    this.gbpBuy = defaultGbpBuy,
+    this.gbpSell = defaultGbpSell,
+    this.chfBuy = defaultChfBuy,
+    this.chfSell = defaultChfSell,
   });
 
   AppSettings copyWith({
@@ -124,21 +171,45 @@ class AppSettings {
     int? secondsPerImage,
     bool? autostart,
     String? displayMode,
+    double? eurBuy,
+    double? eurSell,
+    double? usdBuy,
+    double? usdSell,
+    double? gbpBuy,
+    double? gbpSell,
+    double? chfBuy,
+    double? chfSell,
   }) {
     return AppSettings(
       folder: folder ?? this.folder,
       secondsPerImage: secondsPerImage ?? this.secondsPerImage,
       autostart: autostart ?? this.autostart,
       displayMode: displayMode ?? this.displayMode,
+      eurBuy: eurBuy ?? this.eurBuy,
+      eurSell: eurSell ?? this.eurSell,
+      usdBuy: usdBuy ?? this.usdBuy,
+      usdSell: usdSell ?? this.usdSell,
+      gbpBuy: gbpBuy ?? this.gbpBuy,
+      gbpSell: gbpSell ?? this.gbpSell,
+      chfBuy: chfBuy ?? this.chfBuy,
+      chfSell: chfSell ?? this.chfSell,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'folder': folder,
-        'secondsPerImage': secondsPerImage,
-        'autostart': autostart,
-        'displayMode': displayMode,
-      };
+    'folder': folder,
+    'secondsPerImage': secondsPerImage,
+    'autostart': autostart,
+    'displayMode': displayMode,
+    'eurBuy': eurBuy,
+    'eurSell': eurSell,
+    'usdBuy': usdBuy,
+    'usdSell': usdSell,
+    'gbpBuy': gbpBuy,
+    'gbpSell': gbpSell,
+    'chfBuy': chfBuy,
+    'chfSell': chfSell,
+  };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     final folder = json['folder'];
@@ -148,10 +219,19 @@ class AppSettings {
       folder: folder is String && folder.isNotEmpty
           ? folder
           : defaultImageFolder(Platform.environment['USERPROFILE'] ?? ''),
-      secondsPerImage:
-          seconds is int ? clampSeconds(seconds) : defaultSecondsPerImage,
+      secondsPerImage: seconds is int
+          ? clampSeconds(seconds)
+          : defaultSecondsPerImage,
       autostart: autostart is bool ? autostart : false,
       displayMode: parseDisplayMode(json['displayMode']),
+      eurBuy: _rateFromJson(json['eurBuy'], defaultEurBuy),
+      eurSell: _rateFromJson(json['eurSell'], defaultEurSell),
+      usdBuy: _rateFromJson(json['usdBuy'], defaultUsdBuy),
+      usdSell: _rateFromJson(json['usdSell'], defaultUsdSell),
+      gbpBuy: _rateFromJson(json['gbpBuy'], defaultGbpBuy),
+      gbpSell: _rateFromJson(json['gbpSell'], defaultGbpSell),
+      chfBuy: _rateFromJson(json['chfBuy'], defaultChfBuy),
+      chfSell: _rateFromJson(json['chfSell'], defaultChfSell),
     );
   }
 }
