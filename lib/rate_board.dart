@@ -95,12 +95,12 @@ class RateBoard extends StatelessWidget {
       return const SizedBox.shrink();
     }
     const style = TextStyle(
-      fontSize: 42,
+      fontSize: 48,
       fontWeight: FontWeight.bold,
       color: _maroon,
     );
     const subStyle = TextStyle(
-      fontSize: 36,
+      fontSize: 44,
       fontWeight: FontWeight.bold,
       color: _maroon,
     );
@@ -124,7 +124,7 @@ class RateBoard extends StatelessWidget {
                   child: _ScaledText(
                     company,
                     alignment: Alignment.center,
-                    style: style.copyWith(fontSize: 48),
+                    style: style.copyWith(fontSize: 64),
                   ),
                 ),
                 Expanded(
@@ -168,12 +168,12 @@ class RateBoard extends StatelessWidget {
 
   Widget _tableHeader() {
     const cyan = TextStyle(
-      fontSize: 25,
+      fontSize: 34,
       fontWeight: FontWeight.bold,
       color: _cyan,
     );
     return Container(
-      height: 62,
+      height: 76,
       color: _navy,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
