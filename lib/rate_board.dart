@@ -250,7 +250,7 @@ class RateBoard extends StatelessWidget {
           // Cỡ chữ/ cờ co theo chiều cao dòng: 4 loại thì như cũ
           // (~52), thêm nhiều loại thì nhỏ dần nhưng vẫn vừa dòng.
           final h = constraints.maxHeight;
-          final fontSize = (h * 0.37).clamp(20.0, 52.0);
+          final fontSize = (h * 0.37).clamp(20.0, 46.0);
           final white = TextStyle(
             fontSize: fontSize,
             fontWeight: FontWeight.bold,
@@ -291,11 +291,15 @@ class RateBoard extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: 140,
-                      child: Center(
-                        child: Text(
-                          '${row.amount}',
-                          textAlign: TextAlign.center,
-                          style: white.copyWith(fontSize: fontSize * 0.88),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 16),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '${row.amount}',
+                            textAlign: TextAlign.right,
+                            style: white.copyWith(fontSize: fontSize * 0.88),
+                          ),
                         ),
                       ),
                     ),
@@ -309,11 +313,15 @@ class RateBoard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        child: Center(
-                          child: _ScaledText(
-                            row.code,
-                            alignment: Alignment.center,
-                            style: white.copyWith(fontSize: fontSize * 0.88),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 20),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _ScaledText(
+                              '${row.code} ->>',
+                              alignment: Alignment.centerLeft,
+                              style: white.copyWith(fontSize: fontSize * 0.88),
+                            ),
                           ),
                         ),
                       ),
