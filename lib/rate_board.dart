@@ -1,6 +1,7 @@
-// Bảng tỉ giá vẽ trực tiếp trong app (không còn ảnh tĩnh): tỉ giá
-// lấy từ Cài đặt, ngày tự theo ngày hiện tại của máy nên mỗi ngày
-// chỉ cần sửa giá trong Cài đặt (Esc), không phải làm lại ảnh.
+// Bảng tỉ giá vẽ trực tiếp trong app (không còn ảnh tĩnh): mọi chữ
+// trên bảng (tên công ty, IČ, trang web, chữ trái/phải, footer) và
+// danh sách loại tiền lấy từ Cài đặt, ngày tự theo ngày hiện tại của
+// máy. Phần nào để trống trong Cài đặt thì tự ẩn trên bảng.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,17 +13,9 @@ const _navy = Color(0xFF101236);
 const _cyan = Color(0xFF46BEDC);
 const _headerBg = Color(0xFFEEF0F8);
 
-class _RateRow {
-  final String name;
-  final String code;
-  final double buy;
-  final double sell;
-  final String flag;
-  const _RateRow(this.name, this.code, this.buy, this.sell, this.flag);
-}
-
 /// Bảng tỉ giá toàn màn hình, thiết kế ở khổ 1920×1080 rồi co giãn
-/// vừa màn hình chiếu, giữ đúng tỉ lệ 16:9.
+/// vừa màn hình chiếu, giữ đúng tỉ lệ 16:9. Thêm nhiều loại tiền thì
+/// các dòng tự thấp lại (chia đều phần còn lại), cỡ chữ co theo.
 class RateBoard extends StatelessWidget {
   final AppSettings settings;
   final DateTime date;
@@ -30,30 +23,7 @@ class RateBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = [
-      _RateRow('Euro', 'EUR', settings.eurBuy, settings.eurSell, 'eu'),
-      _RateRow(
-        'Americký dolar',
-        'USD',
-        settings.usdBuy,
-        settings.usdSell,
-        'us',
-      ),
-      _RateRow(
-        'Anglická libra',
-        'GBP',
-        settings.gbpBuy,
-        settings.gbpSell,
-        'uk',
-      ),
-      _RateRow(
-        'Švýcarský frank',
-        'CHF',
-        settings.chfBuy,
-        settings.chfSell,
-        'ch',
-      ),
-    ];
+    final rows = settings.currencies;
     return ColoredBox(
       color: _headerBg,
       child: Center(
@@ -69,9 +39,16 @@ class RateBoard extends StatelessWidget {
                 children: [
                   _header(),
                   _tableHeader(),
-                  for (var i = 0; i < rows.length; i++)
-                    _row(rows[i], alternate: i.isOdd),
-                  Expanded(child: _footer()),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < rows.length; i++)
+                          Expanded(child: _row(rows[i], alternate: i.isOdd)),
+                      ],
+                    ),
+                  ),
+                  _footer(),
                 ],
               ),
             ),
@@ -82,8 +59,25 @@ class RateBoard extends StatelessWidget {
   }
 
   Widget _header() {
+    final left = settings.headerLeft.trim();
+    final company = settings.companyName.trim();
+    final right = settings.headerRight.trim();
+    final companyId = settings.companyId.trim();
+    final website = settings.website.trim();
+    if (left.isEmpty &&
+        company.isEmpty &&
+        right.isEmpty &&
+        companyId.isEmpty &&
+        website.isEmpty) {
+      return const SizedBox.shrink();
+    }
     const style = TextStyle(
       fontSize: 42,
+      fontWeight: FontWeight.bold,
+      color: _maroon,
+    );
+    const subStyle = TextStyle(
+      fontSize: 36,
       fontWeight: FontWeight.bold,
       color: _maroon,
     );
@@ -92,48 +86,55 @@ class RateBoard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(60, 30, 60, 18),
       child: Column(
         children: [
-          Row(
-            children: [
-              const Text('0 % poplatek', style: style),
-              const Expanded(
-                child: Text(
-                  'TONY POTRAVINY s.r.o.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 48,
-                    fontWeight: FontWeight.bold,
-                    color: _maroon,
+          if (left.isNotEmpty || company.isNotEmpty || right.isNotEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: _ScaledText(
+                    left,
+                    alignment: Alignment.centerLeft,
+                    style: style,
                   ),
                 ),
-              ),
-              const Text('commission 0 %', style: style),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'IČ / Company ID: 23142791',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                    color: _maroon,
+                Expanded(
+                  flex: 2,
+                  child: _ScaledText(
+                    company,
+                    alignment: Alignment.center,
+                    style: style.copyWith(fontSize: 48),
                   ),
                 ),
-              ),
-              SizedBox(width: 70),
-              Text(
-                'www.prahaexchange.cz',
-                style: TextStyle(
-                  fontSize: 36,
-                  fontWeight: FontWeight.bold,
-                  color: _maroon,
+                Expanded(
+                  child: _ScaledText(
+                    right,
+                    alignment: Alignment.centerRight,
+                    style: style,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          if (companyId.isNotEmpty || website.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _ScaledText(
+                    companyId.isEmpty ? '' : 'IČ / Company ID: $companyId',
+                    alignment: Alignment.centerRight,
+                    style: subStyle,
+                  ),
+                ),
+                if (companyId.isNotEmpty && website.isNotEmpty)
+                  const SizedBox(width: 70),
+                if (website.isNotEmpty)
+                  _ScaledText(
+                    website,
+                    alignment: Alignment.centerLeft,
+                    style: subStyle,
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -189,18 +190,12 @@ class RateBoard extends StatelessWidget {
     );
   }
 
-  Widget _row(_RateRow row, {required bool alternate}) {
+  Widget _row(CurrencyRate row, {required bool alternate}) {
     final top = alternate ? const Color(0xFF8C080E) : const Color(0xFFA5080E);
     final bottom = alternate
         ? const Color(0xFF5F0509)
         : const Color(0xFF6E0509);
-    const white = TextStyle(
-      fontSize: 52,
-      fontWeight: FontWeight.bold,
-      color: Colors.white,
-    );
     return Container(
-      height: 142,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -211,62 +206,87 @@ class RateBoard extends StatelessWidget {
           top: BorderSide(color: Color(0xFFDCDCE6), width: 2),
         ),
       ),
-      child: Row(
-        children: [
-          SizedBox(width: 110, child: Center(child: _Flag(row.flag))),
-          Expanded(
-            flex: 790,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 20),
-              child: Text(row.name, style: white),
-            ),
-          ),
-          SizedBox(
-            width: 110,
-            child: Text(
-              '1',
-              textAlign: TextAlign.right,
-              style: white.copyWith(fontSize: 46),
-            ),
-          ),
-          SizedBox(
-            width: 220,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 20),
-              child: Text(
-                '${row.code} ->>',
-                style: white.copyWith(fontSize: 42),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Cỡ chữ/ cờ co theo chiều cao dòng: 4 loại thì như cũ
+          // (~52), thêm nhiều loại thì nhỏ dần nhưng vẫn vừa dòng.
+          final h = constraints.maxHeight;
+          final fontSize = (h * 0.37).clamp(20.0, 52.0);
+          final white = TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          );
+          final flagHeight = (h * 0.72).clamp(24.0, 94.0);
+          return Row(
+            children: [
+              SizedBox(
+                width: 110,
+                child: Center(child: _Flag(row.flag, height: flagHeight)),
               ),
-            ),
-          ),
-          SizedBox(
-            width: 345,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 30),
-              child: Text(
-                '${formatRate(row.buy)} CZK',
-                textAlign: TextAlign.right,
-                style: white,
+              Expanded(
+                flex: 790,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 20),
+                  child: _ScaledText(
+                    row.name,
+                    alignment: Alignment.centerLeft,
+                    style: white,
+                  ),
+                ),
               ),
-            ),
-          ),
-          SizedBox(
-            width: 345,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 30),
-              child: Text(
-                '${formatRate(row.sell)} CZK',
-                textAlign: TextAlign.right,
-                style: white,
+              SizedBox(
+                width: 110,
+                child: Text(
+                  '${row.amount}',
+                  textAlign: TextAlign.right,
+                  style: white.copyWith(fontSize: fontSize * 0.88),
+                ),
               ),
-            ),
-          ),
-        ],
+              SizedBox(
+                width: 220,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 20),
+                  child: _ScaledText(
+                    '${row.code} ->>',
+                    alignment: Alignment.centerLeft,
+                    style: white.copyWith(fontSize: fontSize * 0.81),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 345,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 30),
+                  child: _ScaledText(
+                    '${formatRate(row.buy)} CZK',
+                    alignment: Alignment.centerRight,
+                    style: white,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 345,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 30),
+                  child: _ScaledText(
+                    '${formatRate(row.sell)} CZK',
+                    alignment: Alignment.centerRight,
+                    style: white,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _footer() {
+    final cz = settings.footerCz.trim();
+    final en = settings.footerEn.trim();
+    if (cz.isEmpty && en.isEmpty) return const SizedBox.shrink();
     const style = TextStyle(
       fontSize: 19,
       fontWeight: FontWeight.bold,
@@ -275,35 +295,60 @@ class RateBoard extends StatelessWidget {
     return Container(
       color: const Color(0xFFD61818),
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 10),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Klient má právo odstoupit od smlouvy o směnárenském obchodu do 3 hodin po jeho provedení, a to v provozovně, kde byl obchod proveden. Odstoupení se musí vztahovat na celý rozsah obchodu. Přesahuje-li částka složená klientem hodnotu 1000 EUR, odstoupení se musí vztahovat na část obchodu odpovídající částce 1000 EUR složených klientem. Lhůta pro odstoupení běží pouze během provozní doby uvedené na dokladu o provedení obchodu. Úplnou informaci o právu klienta poskytujeme vždy na dokladu o obchodu nebo na vyžádání.',
-            style: style,
+      // Chữ footer dài hơn mặc định thì tự thu nhỏ cho vừa, không tràn.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 300),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 1872,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (cz.isNotEmpty) Text(cz, style: style),
+                if (cz.isNotEmpty && en.isNotEmpty) const SizedBox(height: 10),
+                if (en.isNotEmpty) Text(en, style: style),
+              ],
+            ),
           ),
-          SizedBox(height: 10),
-          Text(
-            "The client can withdraw from the foreign exchange trade contract within 3 hours of its finalisation, in the branch where the trade was transacted. The withdrawal must apply to the entire extent of the contract. If the amount presented by the client exceeds 1000 EUR, the withdrawal applies to the extent to which the sum corresponds to the sum of 1000 EUR paid by the client. The withdrawal period applies only during working hours stated on the final receipt. Full information about client's rights will always be provided on the final receipt or on request.",
-            style: style,
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
+/// Chữ 1 dòng, dài quá thì tự thu nhỏ (không tràn/tràn dòng).
+class _ScaledText extends StatelessWidget {
+  final String text;
+  final Alignment alignment;
+  final TextStyle style;
+  const _ScaledText(this.text, {required this.alignment, required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.isEmpty) return const SizedBox.shrink();
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text(text, maxLines: 1, style: style),
+    );
+  }
+}
+
 /// Cờ vẽ đơn giản bằng CustomPaint (không dùng emoji cờ vì Windows
-/// hiện emoji cờ thành 2 chữ cái).
+/// hiện emoji cờ thành 2 chữ cái). Mã 'none'/lạ thì không vẽ gì.
 class _Flag extends StatelessWidget {
   final String kind;
-  const _Flag(this.kind);
+  final double height;
+  const _Flag(this.kind, {this.height = 94});
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 82,
-      height: 94,
+      width: height * 82 / 94,
+      height: height,
       child: CustomPaint(painter: _FlagPainter(kind)),
     );
   }
@@ -319,6 +364,91 @@ class _FlagPainter extends CustomPainter {
     final h = size.height;
     final rect = Offset.zero & size;
     Paint fill(Color c) => Paint()..color = c;
+
+    void stripes(List<Color> colors, {bool vertical = false}) {
+      final n = colors.length;
+      for (var i = 0; i < n; i++) {
+        canvas.drawRect(
+          vertical
+              ? Rect.fromLTWH(i * w / n, 0, w / n, h)
+              : Rect.fromLTWH(0, i * h / n, w, h / n),
+          fill(colors[i]),
+        );
+      }
+    }
+
+    void star(Offset center, double r, Color color) {
+      final path = Path();
+      for (var i = 0; i < 10; i++) {
+        final a = math.pi * i / 5 - math.pi / 2;
+        final rad = i.isEven ? r : r * 0.45;
+        final point = Offset(
+          center.dx + math.cos(a) * rad,
+          center.dy + math.sin(a) * rad,
+        );
+        if (i == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      path.close();
+      canvas.drawPath(path, fill(color));
+    }
+
+    void drawUk(Rect r) {
+      canvas.save();
+      canvas.clipRect(r);
+      canvas.drawRect(r, fill(const Color(0xFF012169)));
+      final white = Paint()
+        ..color = Colors.white
+        ..strokeWidth = r.height * 0.15;
+      canvas.drawLine(r.topLeft, r.bottomRight, white);
+      canvas.drawLine(r.bottomLeft, r.topRight, white);
+      final red = Paint()
+        ..color = const Color(0xFFC8102E)
+        ..strokeWidth = r.height * 0.055;
+      canvas.drawLine(r.topLeft, r.bottomRight, red);
+      canvas.drawLine(r.bottomLeft, r.topRight, red);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          r.center.dx - r.width * 0.16,
+          r.top,
+          r.width * 0.32,
+          r.height,
+        ),
+        fill(Colors.white),
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(
+          r.left,
+          r.center.dy - r.height * 0.14,
+          r.width,
+          r.height * 0.28,
+        ),
+        fill(Colors.white),
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(
+          r.center.dx - r.width * 0.10,
+          r.top,
+          r.width * 0.20,
+          r.height,
+        ),
+        fill(const Color(0xFFC8102E)),
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(
+          r.left,
+          r.center.dy - r.height * 0.09,
+          r.width,
+          r.height * 0.18,
+        ),
+        fill(const Color(0xFFC8102E)),
+      );
+      canvas.restore();
+    }
+
     switch (kind) {
       case 'eu':
         canvas.drawRect(rect, fill(const Color(0xFF003399)));
@@ -329,7 +459,7 @@ class _FlagPainter extends CustomPainter {
               w / 2 + math.cos(a) * w * 0.30,
               h / 2 + math.sin(a) * h * 0.32,
             ),
-            5,
+            h * 0.053,
             fill(const Color(0xFFFFCC00)),
           );
         }
@@ -347,50 +477,94 @@ class _FlagPainter extends CustomPainter {
         for (var r = 0; r < 4; r++) {
           for (var c = 0; c < 5; c++) {
             canvas.drawCircle(
-              Offset(8 + c * w * 0.085, 8 + r * h * 0.13),
-              3,
+              Offset(w * 0.07 + c * w * 0.085, h * 0.08 + r * h * 0.13),
+              h * 0.032,
               fill(Colors.white),
             );
           }
         }
       case 'uk':
-        canvas.drawRect(rect, fill(const Color(0xFF012169)));
-        final white = Paint()
-          ..color = Colors.white
-          ..strokeWidth = 14;
-        canvas.drawLine(Offset.zero, Offset(w, h), white);
-        canvas.drawLine(Offset(0, h), Offset(w, 0), white);
-        final red = Paint()
-          ..color = const Color(0xFFC8102E)
-          ..strokeWidth = 5;
-        canvas.drawLine(Offset.zero, Offset(w, h), red);
-        canvas.drawLine(Offset(0, h), Offset(w, 0), red);
-        canvas.drawRect(
-          Rect.fromLTWH(w / 2 - 13, 0, 26, h),
-          fill(Colors.white),
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(0, h / 2 - 13, w, 26),
-          fill(Colors.white),
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(w / 2 - 8, 0, 16, h),
-          fill(const Color(0xFFC8102E)),
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(0, h / 2 - 8, w, 16),
-          fill(const Color(0xFFC8102E)),
-        );
-      default: // ch
+        drawUk(rect);
+      case 'ch':
         canvas.drawRect(rect, fill(const Color(0xFFDA291C)));
         canvas.drawRect(
-          Rect.fromLTWH(w / 2 - 11, h * 0.18, 22, h * 0.64),
+          Rect.fromLTWH(w / 2 - w * 0.13, h * 0.18, w * 0.26, h * 0.64),
           fill(Colors.white),
         );
         canvas.drawRect(
-          Rect.fromLTWH(w * 0.22, h / 2 - 11, w * 0.56, 22),
+          Rect.fromLTWH(w * 0.22, h / 2 - h * 0.12, w * 0.56, h * 0.24),
           fill(Colors.white),
         );
+      case 'au':
+        canvas.drawRect(rect, fill(const Color(0xFF00247D)));
+        drawUk(Rect.fromLTWH(0, 0, w * 0.5, h * 0.5));
+        star(Offset(w * 0.25, h * 0.75), h * 0.11, Colors.white);
+        for (final p in const [
+          Offset(0.75, 0.18),
+          Offset(0.68, 0.42),
+          Offset(0.82, 0.55),
+          Offset(0.72, 0.78),
+          Offset(0.88, 0.82),
+        ]) {
+          star(Offset(w * p.dx, h * p.dy), h * 0.055, Colors.white);
+        }
+      case 'ca':
+        canvas.drawRect(rect, fill(Colors.white));
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, w * 0.25, h),
+          fill(const Color(0xFFFF0000)),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.75, 0, w * 0.25, h),
+          fill(const Color(0xFFFF0000)),
+        );
+        // Lá phong vẽ đơn giản dạng sao đỏ ở giữa.
+        star(Offset(w / 2, h / 2), h * 0.30, const Color(0xFFFF0000));
+      case 'jp':
+        canvas.drawRect(rect, fill(Colors.white));
+        canvas.drawCircle(
+          Offset(w / 2, h / 2),
+          h * 0.30,
+          fill(const Color(0xFFBC002D)),
+        );
+      case 'pl':
+        stripes(const [Colors.white, Color(0xFFDC143C)]);
+      case 'hu':
+        stripes(const [Color(0xFFCE2939), Colors.white, Color(0xFF477050)]);
+      case 'ua':
+        stripes(const [Color(0xFF005BBB), Color(0xFFFFD500)]);
+      case 'ro':
+        stripes(const [
+          Color(0xFF002B7F),
+          Color(0xFFFCD116),
+          Color(0xFFCE1126),
+        ], vertical: true);
+      case 'tr':
+        canvas.drawRect(rect, fill(const Color(0xFFE30A17)));
+        canvas.drawCircle(
+          Offset(w * 0.42, h / 2),
+          h * 0.30,
+          fill(Colors.white),
+        );
+        canvas.drawCircle(
+          Offset(w * 0.50, h / 2),
+          h * 0.24,
+          fill(const Color(0xFFE30A17)),
+        );
+        star(Offset(w * 0.72, h / 2), h * 0.13, Colors.white);
+      case 'cn':
+        canvas.drawRect(rect, fill(const Color(0xFFDE2910)));
+        star(Offset(w * 0.20, h * 0.25), h * 0.14, const Color(0xFFFFDE00));
+        for (final p in const [
+          Offset(0.40, 0.10),
+          Offset(0.46, 0.24),
+          Offset(0.46, 0.40),
+          Offset(0.40, 0.52),
+        ]) {
+          star(Offset(w * p.dx, h * p.dy), h * 0.055, const Color(0xFFFFDE00));
+        }
+      default: // 'none' hoặc mã lạ: không vẽ cờ
+        break;
     }
   }
 

@@ -112,6 +112,143 @@ const double defaultGbpSell = 29.29;
 const double defaultChfBuy = 25.02;
 const double defaultChfSell = 26.45;
 
+/// Thông tin cửa hàng mặc định trên bảng (sửa được trong Cài đặt,
+/// để trống thì phần đó tự ẩn trên bảng).
+const String defaultCompanyName = 'TONY POTRAVINY s.r.o.';
+const String defaultCompanyId = '23142791';
+const String defaultWebsite = 'www.prahaexchange.cz';
+const String defaultHeaderLeft = '0 % poplatek';
+const String defaultHeaderRight = 'commission 0 %';
+const String defaultFooterCz =
+    'Klient má právo odstoupit od smlouvy o směnárenském obchodu do 3 hodin po jeho provedení, a to v provozovně, kde byl obchod proveden. Odstoupení se musí vztahovat na celý rozsah obchodu. Přesahuje-li částka složená klientem hodnotu 1000 EUR, odstoupení se musí vztahovat na část obchodu odpovídající částce 1000 EUR složených klientem. Lhůta pro odstoupení běží pouze během provozní doby uvedené na dokladu o provedení obchodu. Úplnou informaci o právu klienta poskytujeme vždy na dokladu o obchodu nebo na vyžádání.';
+const String defaultFooterEn =
+    "The client can withdraw from the foreign exchange trade contract within 3 hours of its finalisation, in the branch where the trade was transacted. The withdrawal must apply to the entire extent of the contract. If the amount presented by the client exceeds 1000 EUR, the withdrawal applies to the extent to which the sum corresponds to the sum of 1000 EUR paid by the client. The withdrawal period applies only during working hours stated on the final receipt. Full information about client's rights will always be provided on the final receipt or on request.";
+
+/// 1 lựa chọn cờ cho loại tiền: mã lưu trong JSON + nhãn tiếng Việt
+/// hiện trong Cài đặt. Bảng vẽ cờ theo mã (lib/rate_board.dart).
+class FlagOption {
+  final String code;
+  final String label;
+  const FlagOption(this.code, this.label);
+}
+
+/// Danh sách cờ chọn được trong Cài đặt.
+const List<FlagOption> flagOptions = [
+  FlagOption('none', 'Không cờ'),
+  FlagOption('eu', 'Châu Âu (EU)'),
+  FlagOption('us', 'Mỹ'),
+  FlagOption('uk', 'Anh'),
+  FlagOption('ch', 'Thụy Sĩ'),
+  FlagOption('au', 'Úc'),
+  FlagOption('ca', 'Canada'),
+  FlagOption('jp', 'Nhật Bản'),
+  FlagOption('pl', 'Ba Lan'),
+  FlagOption('hu', 'Hungary'),
+  FlagOption('ua', 'Ukraina'),
+  FlagOption('ro', 'Rumani'),
+  FlagOption('tr', 'Thổ Nhĩ Kỳ'),
+  FlagOption('cn', 'Trung Quốc'),
+];
+
+/// true khi [code] là 1 mã cờ trong [flagOptions].
+bool isKnownFlag(String code) => flagOptions.any((f) => f.code == code);
+
+/// 1 loại tiền trên bảng: tên hiện trên bảng, mã (EUR...), số lượng
+/// (1, hoặc 100 như JPY/HUF), giá mua/bán và cờ.
+class CurrencyRate {
+  final String name;
+  final String code;
+  final int amount;
+  final double buy;
+  final double sell;
+  final String flag;
+
+  const CurrencyRate({
+    required this.name,
+    required this.code,
+    this.amount = 1,
+    required this.buy,
+    required this.sell,
+    this.flag = 'none',
+  });
+
+  CurrencyRate copyWith({
+    String? name,
+    String? code,
+    int? amount,
+    double? buy,
+    double? sell,
+    String? flag,
+  }) {
+    return CurrencyRate(
+      name: name ?? this.name,
+      code: code ?? this.code,
+      amount: amount ?? this.amount,
+      buy: buy ?? this.buy,
+      sell: sell ?? this.sell,
+      flag: flag ?? this.flag,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'code': code,
+    'amount': amount,
+    'buy': buy,
+    'sell': sell,
+    'flag': flag,
+  };
+
+  /// Đọc 1 loại tiền từ JSON. Sai kiểu thì về giá trị an toàn
+  /// (số lượng 1, giá 0, không cờ) — không bao giờ ném lỗi.
+  factory CurrencyRate.fromJson(Map<String, dynamic> json) {
+    final name = json['name'];
+    final code = json['code'];
+    final amount = json['amount'];
+    final flag = json['flag'];
+    return CurrencyRate(
+      name: name is String ? name : '',
+      code: code is String ? code : '',
+      amount: amount is int && amount > 0 ? amount : 1,
+      buy: _rateFromJson(json['buy'], 0),
+      sell: _rateFromJson(json['sell'], 0),
+      flag: flag is String && isKnownFlag(flag) ? flag : 'none',
+    );
+  }
+}
+
+/// 4 loại tiền mặc định của bảng TONY POTRAVINY.
+const List<CurrencyRate> defaultCurrencies = [
+  CurrencyRate(
+    name: 'Euro',
+    code: 'EUR',
+    buy: defaultEurBuy,
+    sell: defaultEurSell,
+    flag: 'eu',
+  ),
+  CurrencyRate(
+    name: 'Americký dolar',
+    code: 'USD',
+    buy: defaultUsdBuy,
+    sell: defaultUsdSell,
+    flag: 'us',
+  ),
+  CurrencyRate(
+    name: 'Anglická libra',
+    code: 'GBP',
+    buy: defaultGbpBuy,
+    sell: defaultGbpSell,
+    flag: 'uk',
+  ),
+  CurrencyRate(
+    name: 'Švýcarský frank',
+    code: 'CHF',
+    buy: defaultChfBuy,
+    sell: defaultChfSell,
+    flag: 'ch',
+  ),
+];
+
 /// Đọc tỉ giá người dùng nhập: chấp nhận dấu phẩy hoặc dấu chấm
 /// thập phân ("23,5" / "23.5"). Không đọc được hoặc <= 0 thì null.
 double? parseRate(String text) {
@@ -136,34 +273,90 @@ double _rateFromJson(dynamic value, double fallback) {
   return fallback;
 }
 
+String _stringFromJson(dynamic value, String fallback) {
+  // Chuỗi rỗng là lựa chọn của người dùng (ẩn phần đó) nên giữ nguyên,
+  // chỉ thiếu/sai kiểu mới về mặc định.
+  return value is String ? value : fallback;
+}
+
+/// Dựng danh sách loại tiền từ JSON: có 'currencies' hợp lệ thì dùng,
+/// không thì dựng từ các trường cũ eurBuy.../chfSell của windows-4
+/// (thiếu nữa thì giá mặc định).
+List<CurrencyRate> _currenciesFromJson(Map<String, dynamic> json) {
+  final raw = json['currencies'];
+  if (raw is List) {
+    final parsed = <CurrencyRate>[];
+    for (final item in raw) {
+      if (item is Map<String, dynamic>) {
+        final currency = CurrencyRate.fromJson(item);
+        if (currency.name.trim().isNotEmpty &&
+            currency.code.trim().isNotEmpty) {
+          parsed.add(currency);
+        }
+      }
+    }
+    if (parsed.isNotEmpty) return parsed;
+  }
+  return [
+    CurrencyRate(
+      name: 'Euro',
+      code: 'EUR',
+      buy: _rateFromJson(json['eurBuy'], defaultEurBuy),
+      sell: _rateFromJson(json['eurSell'], defaultEurSell),
+      flag: 'eu',
+    ),
+    CurrencyRate(
+      name: 'Americký dolar',
+      code: 'USD',
+      buy: _rateFromJson(json['usdBuy'], defaultUsdBuy),
+      sell: _rateFromJson(json['usdSell'], defaultUsdSell),
+      flag: 'us',
+    ),
+    CurrencyRate(
+      name: 'Anglická libra',
+      code: 'GBP',
+      buy: _rateFromJson(json['gbpBuy'], defaultGbpBuy),
+      sell: _rateFromJson(json['gbpSell'], defaultGbpSell),
+      flag: 'uk',
+    ),
+    CurrencyRate(
+      name: 'Švýcarský frank',
+      code: 'CHF',
+      buy: _rateFromJson(json['chfBuy'], defaultChfBuy),
+      sell: _rateFromJson(json['chfSell'], defaultChfSell),
+      flag: 'ch',
+    ),
+  ];
+}
+
 /// Cài đặt của app. fromJson chấp nhận thiếu/sai kiểu thì về mặc định.
 class AppSettings {
   final String folder;
   final int secondsPerImage;
   final bool autostart;
   final String displayMode;
-  final double eurBuy;
-  final double eurSell;
-  final double usdBuy;
-  final double usdSell;
-  final double gbpBuy;
-  final double gbpSell;
-  final double chfBuy;
-  final double chfSell;
+  final String companyName;
+  final String companyId;
+  final String website;
+  final String headerLeft;
+  final String headerRight;
+  final String footerCz;
+  final String footerEn;
+  final List<CurrencyRate> currencies;
 
   const AppSettings({
     required this.folder,
     required this.secondsPerImage,
     required this.autostart,
     this.displayMode = displayModeAuto,
-    this.eurBuy = defaultEurBuy,
-    this.eurSell = defaultEurSell,
-    this.usdBuy = defaultUsdBuy,
-    this.usdSell = defaultUsdSell,
-    this.gbpBuy = defaultGbpBuy,
-    this.gbpSell = defaultGbpSell,
-    this.chfBuy = defaultChfBuy,
-    this.chfSell = defaultChfSell,
+    this.companyName = defaultCompanyName,
+    this.companyId = defaultCompanyId,
+    this.website = defaultWebsite,
+    this.headerLeft = defaultHeaderLeft,
+    this.headerRight = defaultHeaderRight,
+    this.footerCz = defaultFooterCz,
+    this.footerEn = defaultFooterEn,
+    this.currencies = defaultCurrencies,
   });
 
   AppSettings copyWith({
@@ -171,28 +364,28 @@ class AppSettings {
     int? secondsPerImage,
     bool? autostart,
     String? displayMode,
-    double? eurBuy,
-    double? eurSell,
-    double? usdBuy,
-    double? usdSell,
-    double? gbpBuy,
-    double? gbpSell,
-    double? chfBuy,
-    double? chfSell,
+    String? companyName,
+    String? companyId,
+    String? website,
+    String? headerLeft,
+    String? headerRight,
+    String? footerCz,
+    String? footerEn,
+    List<CurrencyRate>? currencies,
   }) {
     return AppSettings(
       folder: folder ?? this.folder,
       secondsPerImage: secondsPerImage ?? this.secondsPerImage,
       autostart: autostart ?? this.autostart,
       displayMode: displayMode ?? this.displayMode,
-      eurBuy: eurBuy ?? this.eurBuy,
-      eurSell: eurSell ?? this.eurSell,
-      usdBuy: usdBuy ?? this.usdBuy,
-      usdSell: usdSell ?? this.usdSell,
-      gbpBuy: gbpBuy ?? this.gbpBuy,
-      gbpSell: gbpSell ?? this.gbpSell,
-      chfBuy: chfBuy ?? this.chfBuy,
-      chfSell: chfSell ?? this.chfSell,
+      companyName: companyName ?? this.companyName,
+      companyId: companyId ?? this.companyId,
+      website: website ?? this.website,
+      headerLeft: headerLeft ?? this.headerLeft,
+      headerRight: headerRight ?? this.headerRight,
+      footerCz: footerCz ?? this.footerCz,
+      footerEn: footerEn ?? this.footerEn,
+      currencies: currencies ?? this.currencies,
     );
   }
 
@@ -201,14 +394,14 @@ class AppSettings {
     'secondsPerImage': secondsPerImage,
     'autostart': autostart,
     'displayMode': displayMode,
-    'eurBuy': eurBuy,
-    'eurSell': eurSell,
-    'usdBuy': usdBuy,
-    'usdSell': usdSell,
-    'gbpBuy': gbpBuy,
-    'gbpSell': gbpSell,
-    'chfBuy': chfBuy,
-    'chfSell': chfSell,
+    'companyName': companyName,
+    'companyId': companyId,
+    'website': website,
+    'headerLeft': headerLeft,
+    'headerRight': headerRight,
+    'footerCz': footerCz,
+    'footerEn': footerEn,
+    'currencies': [for (final c in currencies) c.toJson()],
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -224,14 +417,14 @@ class AppSettings {
           : defaultSecondsPerImage,
       autostart: autostart is bool ? autostart : false,
       displayMode: parseDisplayMode(json['displayMode']),
-      eurBuy: _rateFromJson(json['eurBuy'], defaultEurBuy),
-      eurSell: _rateFromJson(json['eurSell'], defaultEurSell),
-      usdBuy: _rateFromJson(json['usdBuy'], defaultUsdBuy),
-      usdSell: _rateFromJson(json['usdSell'], defaultUsdSell),
-      gbpBuy: _rateFromJson(json['gbpBuy'], defaultGbpBuy),
-      gbpSell: _rateFromJson(json['gbpSell'], defaultGbpSell),
-      chfBuy: _rateFromJson(json['chfBuy'], defaultChfBuy),
-      chfSell: _rateFromJson(json['chfSell'], defaultChfSell),
+      companyName: _stringFromJson(json['companyName'], defaultCompanyName),
+      companyId: _stringFromJson(json['companyId'], defaultCompanyId),
+      website: _stringFromJson(json['website'], defaultWebsite),
+      headerLeft: _stringFromJson(json['headerLeft'], defaultHeaderLeft),
+      headerRight: _stringFromJson(json['headerRight'], defaultHeaderRight),
+      footerCz: _stringFromJson(json['footerCz'], defaultFooterCz),
+      footerEn: _stringFromJson(json['footerEn'], defaultFooterEn),
+      currencies: _currenciesFromJson(json),
     );
   }
 }

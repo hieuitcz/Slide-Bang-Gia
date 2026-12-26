@@ -237,8 +237,16 @@ class _SettingsForm extends StatefulWidget {
 }
 
 class _SettingsFormState extends State<_SettingsForm> {
-  // Ô nhập tỉ giá mua/bán của 4 loại tiền.
-  late final Map<String, TextEditingController> _rateControllers;
+  // Ô nhập thông tin cửa hàng.
+  late final TextEditingController _companyNameController;
+  late final TextEditingController _companyIdController;
+  late final TextEditingController _websiteController;
+  late final TextEditingController _headerLeftController;
+  late final TextEditingController _headerRightController;
+  late final TextEditingController _footerCzController;
+  late final TextEditingController _footerEnController;
+  // Danh sách loại tiền đang sửa (thêm/xóa/đổi thứ tự tại chỗ).
+  late final List<_CurrencyEdit> _currencies;
   late bool _autostart;
   late String _displayMode;
   List<WinDisplayInfo> _displays = [];
@@ -251,16 +259,17 @@ class _SettingsFormState extends State<_SettingsForm> {
   void initState() {
     super.initState();
     final st = widget.settings;
-    _rateControllers = {
-      'eurBuy': TextEditingController(text: formatRate(st.eurBuy)),
-      'eurSell': TextEditingController(text: formatRate(st.eurSell)),
-      'usdBuy': TextEditingController(text: formatRate(st.usdBuy)),
-      'usdSell': TextEditingController(text: formatRate(st.usdSell)),
-      'gbpBuy': TextEditingController(text: formatRate(st.gbpBuy)),
-      'gbpSell': TextEditingController(text: formatRate(st.gbpSell)),
-      'chfBuy': TextEditingController(text: formatRate(st.chfBuy)),
-      'chfSell': TextEditingController(text: formatRate(st.chfSell)),
-    };
+    _companyNameController = TextEditingController(text: st.companyName);
+    _companyIdController = TextEditingController(text: st.companyId);
+    _websiteController = TextEditingController(text: st.website);
+    _headerLeftController = TextEditingController(text: st.headerLeft);
+    _headerRightController = TextEditingController(text: st.headerRight);
+    _footerCzController = TextEditingController(text: st.footerCz);
+    _footerEnController = TextEditingController(text: st.footerEn);
+    final currencies = st.currencies.isEmpty
+        ? defaultCurrencies
+        : st.currencies;
+    _currencies = [for (final c in currencies) _CurrencyEdit.fromRate(c)];
     _autostart = widget.settings.autostart;
     _displayMode = widget.settings.displayMode;
     _loadDisplays();
@@ -284,39 +293,95 @@ class _SettingsFormState extends State<_SettingsForm> {
 
   @override
   void dispose() {
-    for (final c in _rateControllers.values) {
+    _companyNameController.dispose();
+    _companyIdController.dispose();
+    _websiteController.dispose();
+    _headerLeftController.dispose();
+    _headerRightController.dispose();
+    _footerCzController.dispose();
+    _footerEnController.dispose();
+    for (final c in _currencies) {
       c.dispose();
     }
     super.dispose();
   }
 
-  /// Bấm Lưu: đọc 8 ô tỉ giá, ô nào sai thì báo và không lưu.
+  void _showError(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _addCurrency() {
+    setState(() => _currencies.add(_CurrencyEdit.empty()));
+  }
+
+  void _deleteCurrency(int index) {
+    setState(() {
+      _currencies.removeAt(index).dispose();
+    });
+  }
+
+  void _moveCurrency(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _currencies.length) return;
+    setState(() {
+      final item = _currencies.removeAt(index);
+      _currencies.insert(target, item);
+    });
+  }
+
+  /// Bấm Lưu: kiểm tra danh sách loại tiền, sai thì báo tiếng Việt
+  /// và không lưu; đúng thì lưu hết rồi quay lại chiếu.
   void _onSavePressed() {
-    final rates = <String, double>{};
-    for (final entry in _rateControllers.entries) {
-      final value = parseRate(entry.value.text);
-      if (value == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tỉ giá chưa đúng — nhập số như 23,50 rồi Lưu lại.'),
-          ),
-        );
+    if (_currencies.isEmpty) {
+      _showError('Cần ít nhất 1 loại tiền — bấm Thêm loại tiền.');
+      return;
+    }
+    final currencies = <CurrencyRate>[];
+    for (var i = 0; i < _currencies.length; i++) {
+      final edit = _currencies[i];
+      final label = 'Loại tiền ${i + 1}';
+      final name = edit.nameController.text.trim();
+      final code = edit.codeController.text.trim().toUpperCase();
+      if (name.isEmpty || code.isEmpty) {
+        _showError('$label: chưa nhập tên hoặc mã tiền.');
         return;
       }
-      rates[entry.key] = value;
+      final amount = int.tryParse(edit.amountController.text.trim());
+      if (amount == null || amount <= 0) {
+        _showError('$label: số lượng phải là số nguyên dương (1, 100...).');
+        return;
+      }
+      final buy = parseRate(edit.buyController.text);
+      final sell = parseRate(edit.sellController.text);
+      if (buy == null || sell == null) {
+        _showError('$label: giá mua/bán chưa đúng — nhập số như 23,50.');
+        return;
+      }
+      currencies.add(
+        CurrencyRate(
+          name: name,
+          code: code,
+          amount: amount,
+          buy: buy,
+          sell: sell,
+          flag: edit.flag,
+        ),
+      );
     }
     widget.onSave(
       widget.settings.copyWith(
         autostart: _autostart,
         displayMode: _displayMode,
-        eurBuy: rates['eurBuy'],
-        eurSell: rates['eurSell'],
-        usdBuy: rates['usdBuy'],
-        usdSell: rates['usdSell'],
-        gbpBuy: rates['gbpBuy'],
-        gbpSell: rates['gbpSell'],
-        chfBuy: rates['chfBuy'],
-        chfSell: rates['chfSell'],
+        companyName: _companyNameController.text.trim(),
+        companyId: _companyIdController.text.trim(),
+        website: _websiteController.text.trim(),
+        headerLeft: _headerLeftController.text.trim(),
+        headerRight: _headerRightController.text.trim(),
+        footerCz: _footerCzController.text.trim(),
+        footerEn: _footerEnController.text.trim(),
+        currencies: currencies,
       ),
     );
   }
@@ -389,34 +454,47 @@ class _SettingsFormState extends State<_SettingsForm> {
           const SizedBox(height: 16),
           Container(height: 1, color: iosBorder),
           const SizedBox(height: 16),
-          const _SectionTitle('TỈ GIÁ'),
+          const _SectionTitle('THÔNG TIN CỬA HÀNG'),
           AppCard(
             radius: 18,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
-                _RateEditRow(
-                  label: 'Euro (EUR)',
-                  buyController: _rateControllers['eurBuy']!,
-                  sellController: _rateControllers['eurSell']!,
+                _TextEditRow(
+                  label: 'Tên công ty',
+                  controller: _companyNameController,
                 ),
                 const _RowDivider(),
-                _RateEditRow(
-                  label: 'Đô la Mỹ (USD)',
-                  buyController: _rateControllers['usdBuy']!,
-                  sellController: _rateControllers['usdSell']!,
+                _TextEditRow(
+                  label: 'IČ (mã số công ty)',
+                  controller: _companyIdController,
                 ),
                 const _RowDivider(),
-                _RateEditRow(
-                  label: 'Bảng Anh (GBP)',
-                  buyController: _rateControllers['gbpBuy']!,
-                  sellController: _rateControllers['gbpSell']!,
+                _TextEditRow(
+                  label: 'Trang web',
+                  controller: _websiteController,
                 ),
                 const _RowDivider(),
-                _RateEditRow(
-                  label: 'Franc Thụy Sĩ (CHF)',
-                  buyController: _rateControllers['chfBuy']!,
-                  sellController: _rateControllers['chfSell']!,
+                _TextEditRow(
+                  label: 'Chữ phía trái trên đầu bảng',
+                  controller: _headerLeftController,
+                ),
+                const _RowDivider(),
+                _TextEditRow(
+                  label: 'Chữ phía phải trên đầu bảng',
+                  controller: _headerRightController,
+                ),
+                const _RowDivider(),
+                _TextEditRow(
+                  label: 'Chữ cuối bảng (tiếng Séc)',
+                  controller: _footerCzController,
+                  multiline: true,
+                ),
+                const _RowDivider(),
+                _TextEditRow(
+                  label: 'Chữ cuối bảng (tiếng Anh)',
+                  controller: _footerEnController,
+                  multiline: true,
                 ),
               ],
             ),
@@ -424,7 +502,49 @@ class _SettingsFormState extends State<_SettingsForm> {
           const Padding(
             padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: Text(
-              'Sửa giá xong bấm Lưu — bảng trên tivi đổi ngay, ngày tự theo ngày hiện tại.',
+              'Để trống ô nào thì phần đó tự ẩn trên bảng.',
+              style: TextStyle(fontSize: 13, color: iosSecondary),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const _SectionTitle('LOẠI TIỀN'),
+          AppCard(
+            radius: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                for (var i = 0; i < _currencies.length; i++) ...[
+                  if (i > 0) const _RowDivider(),
+                  _CurrencyEditBlock(
+                    index: i,
+                    edit: _currencies[i],
+                    isFirst: i == 0,
+                    isLast: i == _currencies.length - 1,
+                    onFlagChanged: (flag) =>
+                        setState(() => _currencies[i].flag = flag),
+                    onMoveUp: () => _moveCurrency(i, -1),
+                    onMoveDown: () => _moveCurrency(i, 1),
+                    onDelete: () => _deleteCurrency(i),
+                  ),
+                ],
+                if (_currencies.isNotEmpty) const _RowDivider(),
+                _SettingsRow(
+                  icon: Icons.add_circle,
+                  tint: iosTeal,
+                  title: 'Thêm loại tiền',
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: iosSecondary,
+                  ),
+                  onTap: _addCurrency,
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: Text(
+              'Sửa xong bấm Lưu — bảng trên tivi đổi ngay, ngày tự theo ngày hiện tại.',
               style: TextStyle(fontSize: 13, color: iosSecondary),
             ),
           ),
@@ -725,82 +845,319 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-/// 1 dòng sửa tỉ giá: tên loại tiền + ô Mua + ô Bán.
-class _RateEditRow extends StatelessWidget {
-  final String label;
+/// Trạng thái sửa 1 loại tiền trong Cài đặt: các ô nhập + cờ đã chọn.
+class _CurrencyEdit {
+  final TextEditingController nameController;
+  final TextEditingController codeController;
+  final TextEditingController amountController;
   final TextEditingController buyController;
   final TextEditingController sellController;
-  const _RateEditRow({
-    required this.label,
+  String flag;
+
+  _CurrencyEdit({
+    required this.nameController,
+    required this.codeController,
+    required this.amountController,
     required this.buyController,
     required this.sellController,
+    required this.flag,
+  });
+
+  factory _CurrencyEdit.fromRate(CurrencyRate rate) {
+    return _CurrencyEdit(
+      nameController: TextEditingController(text: rate.name),
+      codeController: TextEditingController(text: rate.code),
+      amountController: TextEditingController(text: '${rate.amount}'),
+      buyController: TextEditingController(text: formatRate(rate.buy)),
+      sellController: TextEditingController(text: formatRate(rate.sell)),
+      flag: isKnownFlag(rate.flag) ? rate.flag : 'none',
+    );
+  }
+
+  factory _CurrencyEdit.empty() {
+    return _CurrencyEdit(
+      nameController: TextEditingController(),
+      codeController: TextEditingController(),
+      amountController: TextEditingController(text: '1'),
+      buyController: TextEditingController(),
+      sellController: TextEditingController(),
+      flag: 'none',
+    );
+  }
+
+  void dispose() {
+    nameController.dispose();
+    codeController.dispose();
+    amountController.dispose();
+    buyController.dispose();
+    sellController.dispose();
+  }
+}
+
+/// Ô nhập chữ có nhãn phía trên, dùng chung cho Cài đặt.
+class _LabeledField extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  final bool multiline;
+  final bool numeric;
+  final bool center;
+  final String? hint;
+  const _LabeledField({
+    required this.label,
+    required this.controller,
+    this.multiline = false,
+    this.numeric = false,
+    this.center = false,
+    this.hint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: iosSecondary)),
+        const SizedBox(height: 4),
+        TextField(
+          controller: controller,
+          keyboardType: numeric
+              ? const TextInputType.numberWithOptions(decimal: true)
+              : (multiline ? TextInputType.multiline : TextInputType.text),
+          textAlign: center ? TextAlign.center : TextAlign.start,
+          minLines: multiline ? 3 : 1,
+          maxLines: multiline ? 5 : 1,
+          style: TextStyle(
+            fontSize: multiline ? 14 : 16,
+            fontWeight: numeric ? FontWeight.bold : FontWeight.w600,
+            color: numeric ? iosIndigo : iosLabel,
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: hint,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 10,
+            ),
+            filled: true,
+            fillColor: iosPageBg,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 1 dòng sửa thông tin cửa hàng: nhãn + ô nhập hết chiều ngang.
+class _TextEditRow extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  final bool multiline;
+  const _TextEditRow({
+    required this.label,
+    required this.controller,
+    this.multiline = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: iosLabel,
-              ),
-            ),
-          ),
-          _RateField(label: 'Mua', controller: buyController),
-          const SizedBox(width: 10),
-          _RateField(label: 'Bán', controller: sellController),
-        ],
+      child: _LabeledField(
+        label: label,
+        controller: controller,
+        multiline: multiline,
       ),
     );
   }
 }
 
-/// Ô nhập 1 tỉ giá, nhãn nhỏ phía trên.
-class _RateField extends StatelessWidget {
-  final String label;
-  final TextEditingController controller;
-  const _RateField({required this.label, required this.controller});
+/// Nút icon nhỏ (lên/xuống/xóa) trong khối sửa loại tiền.
+class _SmallIconButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onPressed;
+  const _SmallIconButton({
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 96,
+    return IconButton(
+      icon: Icon(icon, size: 20),
+      color: color,
+      disabledColor: iosBorder,
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+      onPressed: onPressed,
+    );
+  }
+}
+
+/// Khối sửa 1 loại tiền: tên/mã/số lượng, cờ, giá mua/bán,
+/// nút lên/xuống/xóa.
+class _CurrencyEditBlock extends StatelessWidget {
+  final int index;
+  final _CurrencyEdit edit;
+  final bool isFirst;
+  final bool isLast;
+  final ValueChanged<String> onFlagChanged;
+  final VoidCallback onMoveUp;
+  final VoidCallback onMoveDown;
+  final VoidCallback onDelete;
+  const _CurrencyEditBlock({
+    required this.index,
+    required this.edit,
+    required this.isFirst,
+    required this.isLast,
+    required this.onFlagChanged,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: iosSecondary),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Loại tiền ${index + 1}',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: iosLabel,
+                  ),
+                ),
+              ),
+              _SmallIconButton(
+                icon: Icons.arrow_upward,
+                color: iosIndigo,
+                onPressed: isFirst ? null : onMoveUp,
+              ),
+              _SmallIconButton(
+                icon: Icons.arrow_downward,
+                color: iosIndigo,
+                onPressed: isLast ? null : onMoveDown,
+              ),
+              _SmallIconButton(
+                icon: Icons.delete_outline,
+                color: iosRed,
+                onPressed: onDelete,
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          TextField(
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: iosIndigo,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 10,
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _LabeledField(
+                  label: 'Tên hiện trên bảng',
+                  controller: edit.nameController,
+                  hint: 'Ví dụ: Japonský jen',
+                ),
               ),
-              filled: true,
-              fillColor: iosPageBg,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide.none,
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 76,
+                child: _LabeledField(
+                  label: 'Mã',
+                  controller: edit.codeController,
+                  center: true,
+                  hint: 'JPY',
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 76,
+                child: _LabeledField(
+                  label: 'Số lượng',
+                  controller: edit.amountController,
+                  numeric: true,
+                  center: true,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Cờ',
+                      style: TextStyle(fontSize: 12, color: iosSecondary),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: iosPageBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: edit.flag,
+                          isExpanded: true,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: iosLabel,
+                          ),
+                          items: [
+                            for (final option in flagOptions)
+                              DropdownMenuItem(
+                                value: option.code,
+                                child: Text(option.label),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) onFlagChanged(value);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 92,
+                child: _LabeledField(
+                  label: 'Mua',
+                  controller: edit.buyController,
+                  numeric: true,
+                  center: true,
+                  hint: '23,50',
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 92,
+                child: _LabeledField(
+                  label: 'Bán',
+                  controller: edit.sellController,
+                  numeric: true,
+                  center: true,
+                  hint: '24,50',
+                ),
+              ),
+            ],
           ),
         ],
       ),

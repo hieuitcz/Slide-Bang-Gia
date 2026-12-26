@@ -119,24 +119,90 @@ void main() {
       expect(back.folder, r'C:\Anh');
       expect(back.secondsPerImage, 12);
       expect(back.autostart, isTrue);
-      expect(back.eurBuy, defaultEurBuy);
-      expect(back.chfSell, defaultChfSell);
+      expect(back.companyName, defaultCompanyName);
+      expect(back.companyId, defaultCompanyId);
+      expect(back.currencies.length, 4);
+      expect(back.currencies.first.code, 'EUR');
+      expect(back.currencies.first.buy, defaultEurBuy);
+      expect(back.currencies.last.code, 'CHF');
+      expect(back.currencies.last.sell, defaultChfSell);
     });
 
-    test('ti gia sua roi ghi/doc lai du nguyen', () {
+    test('thong tin cua hang + loai tien ghi/doc lai du nguyen', () {
       const settings = AppSettings(
         folder: r'C:\Anh',
         secondsPerImage: 10,
         autostart: false,
-        eurBuy: 23.5,
-        eurSell: 24.9,
-        chfBuy: 25.1,
+        companyName: 'HTH SHOP s.r.o.',
+        companyId: '12345678',
+        website: 'www.example.cz',
+        headerLeft: '',
+        headerRight: 'commission 0 %',
+        footerCz: 'Chu tieng Sec',
+        footerEn: '',
+        currencies: [
+          CurrencyRate(
+            name: 'Euro',
+            code: 'EUR',
+            buy: 23.5,
+            sell: 24.9,
+            flag: 'eu',
+          ),
+          CurrencyRate(
+            name: 'Japonský jen',
+            code: 'JPY',
+            amount: 100,
+            buy: 12.5,
+            sell: 14.25,
+            flag: 'jp',
+          ),
+          CurrencyRate(name: 'Loai khong co', code: 'XXX', buy: 1, sell: 2),
+        ],
       );
       final back = parseSettingsJson(settingsToJson(settings));
-      expect(back.eurBuy, 23.5);
-      expect(back.eurSell, 24.9);
-      expect(back.chfBuy, 25.1);
-      expect(back.usdBuy, defaultUsdBuy);
+      expect(back.companyName, 'HTH SHOP s.r.o.');
+      expect(back.companyId, '12345678');
+      expect(back.website, 'www.example.cz');
+      // Chuoi rong la lua chon an phan do, phai giu nguyen.
+      expect(back.headerLeft, '');
+      expect(back.footerEn, '');
+      expect(back.footerCz, 'Chu tieng Sec');
+      expect(back.currencies.length, 3);
+      expect(back.currencies[0].buy, 23.5);
+      expect(back.currencies[1].amount, 100);
+      expect(back.currencies[1].flag, 'jp');
+      expect(back.currencies[2].flag, 'none');
+    });
+
+    test('json cu windows-4 (eurBuy...) doc duoc thanh currencies', () {
+      final back = parseSettingsJson(
+        '{"folder":"C:\\\\Anh","secondsPerImage":10,"autostart":true,'
+        '"eurBuy":23.5,"eurSell":24.9,"usdBuy":20.1,"chfSell":26.9}',
+      );
+      expect(back.currencies.length, 4);
+      expect(back.currencies[0].name, 'Euro');
+      expect(back.currencies[0].code, 'EUR');
+      expect(back.currencies[0].buy, 23.5);
+      expect(back.currencies[0].sell, 24.9);
+      expect(back.currencies[0].flag, 'eu');
+      expect(back.currencies[1].buy, 20.1);
+      // Truong cu thieu thi ve gia mac dinh.
+      expect(back.currencies[1].sell, defaultUsdSell);
+      expect(back.currencies[3].code, 'CHF');
+      expect(back.currencies[3].sell, 26.9);
+      // Thong tin cua hang thieu thi ve mac dinh TONY POTRAVINY.
+      expect(back.companyName, defaultCompanyName);
+      expect(back.website, defaultWebsite);
+    });
+
+    test('currencies rong/sai thi ve 4 loai mac dinh', () {
+      final empty = parseSettingsJson('{"currencies":[]}');
+      expect(empty.currencies.length, 4);
+      final bad = parseSettingsJson(
+        '{"currencies":[{"name":"","code":""},{"foo":1},42]}',
+      );
+      expect(bad.currencies.length, 4);
+      expect(bad.currencies.first.code, 'EUR');
     });
 
     test('json hong hoac thieu thi ve mac dinh, khong nem loi', () {
