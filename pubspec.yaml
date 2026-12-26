@@ -1,0 +1,60 @@
+# Tên app: Slide Bảng Giá — app chạy slide ảnh quảng cáo toàn màn hình
+# trên màn 2 (tivi cắm HDMI vào máy tính). Ảnh lấy từ 1 thư mục trên máy.
+# Chỉ chạy trên Windows.
+name: slide_bang_gia
+description: "App chạy slide ảnh quảng cáo toàn màn hình trên màn hình thứ 2 (tivi)"
+publish_to: 'none'
+
+# Số phiên bản: CI truyền --build-name=1.0.<số bản> khi build.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # Đặt cửa sổ lên màn hình chiếu + đọc danh sách màn hình bằng
+  # FFI Win32 thật viết tay trong lib/win32_display.dart —
+  # screen_retriever đã bỏ vì tọa độ nó trả không khớp tọa độ
+  # Windows (bản 15 tách màn). Không dùng package win32: nó nạp
+  # user32.dll bằng top-level final (crash lúc import trên Linux)
+  # và cấm dùng kiểu deferred trong calloc.
+  window_manager: ^0.5.2
+  ffi: ^2.1.0
+
+  # Chọn thư mục ảnh (hộp thoại chọn thư mục của Windows).
+  file_selector: ^1.0.0
+
+  # Đường dẫn lưu cài đặt local (AppData trên Windows).
+  path_provider: ^2.1.5
+  tray_manager: ^0.5.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    # Icon khay hệ thống (.ico) — tray_manager đọc từ flutter_assets.
+    - assets/icon/app_icon.ico
+    # Ảnh bảng tỉ giá mặc định, chép vào thư mục ảnh khi thư mục trống.
+    - assets/bang_gia_mac_dinh.jpg
+
+  # Font Lexend giống app chấm công Gio-Lam (giấy phép SIL OFL).
+  # LƯU Ý: file .ttf KHÔNG lưu trong repo (cơ chế đẩy code chỉ nhận
+  # file UTF-8) — tools/fetch_assets.py tải font biến thể wght từ
+  # repo google/fonts lúc build, ghi ra Lexend-Variable.ttf.
+  # Khai báo 1 file duy nhất: mọi FontWeight đều dùng file này
+  # (font biến thể, máy render ở cỡ mặc định 400).
+  fonts:
+    - family: Lexend
+      fonts:
+        - asset: assets/fonts/Lexend-Variable.ttf

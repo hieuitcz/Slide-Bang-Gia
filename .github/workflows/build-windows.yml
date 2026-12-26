@@ -1,0 +1,46 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch fonts + generate icon (binaries not stored in repo)
+        run: |
+          python -m pip install pillow
+          python tools/fetch_assets.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.35.7'
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build windows --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+      - name: Build installer (Inno Setup)
+        run: |
+          choco install innosetup -y
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion="1.0.${{ github.run_number }}" installer.iss
+          Copy-Item installer-output\SlideBangGia-Setup.exe SlideBangGia-Setup-windows-${{ github.run_number }}.exe
+      - name: Zip the Windows bundle
+        run: |
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath SlideBangGia-windows-${{ github.run_number }}.zip
+      # Khong dung upload-artifact nua: tai khoan da het han muc luu
+      # artifact cua GitHub (run #6 loi "Artifact storage quota has
+      # been hit" o dung buoc nay, du build + installer da xong).
+      # File exe/zip di thang vao release qua action-gh-release o duoi.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-${{ github.run_number }}
+          name: Slide Bang Gia Windows build ${{ github.run_number }}
+          files: |
+            SlideBangGia-windows-${{ github.run_number }}.zip
+            SlideBangGia-Setup-windows-${{ github.run_number }}.exe
