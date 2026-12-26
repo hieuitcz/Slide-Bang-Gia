@@ -282,25 +282,39 @@ class RateBoard extends StatelessWidget {
                   ],
                 ),
               ),
+              // Ô kód měny: tiêu đề 1 ô, dưới tách 2 cột con
+              // số lượng | mã tiền, kẻ dọc ở giữa.
               _BoardCell(
                 width: 330,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      width: 110,
-                      child: Text(
-                        '${row.amount}',
-                        textAlign: TextAlign.right,
-                        style: white.copyWith(fontSize: fontSize * 0.88),
+                      width: 140,
+                      child: Center(
+                        child: Text(
+                          '${row.amount}',
+                          textAlign: TextAlign.center,
+                          style: white.copyWith(fontSize: fontSize * 0.88),
+                        ),
                       ),
                     ),
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 20),
-                        child: _ScaledText(
-                          '${row.code} ->>',
-                          alignment: Alignment.centerLeft,
-                          style: white.copyWith(fontSize: fontSize * 0.81),
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: Color(0x66FFFFFF),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                        child: Center(
+                          child: _ScaledText(
+                            row.code,
+                            alignment: Alignment.center,
+                            style: white.copyWith(fontSize: fontSize * 0.88),
+                          ),
                         ),
                       ),
                     ),
