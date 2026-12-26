@@ -266,7 +266,7 @@ class RateBoard extends StatelessWidget {
                 child: Row(
                   children: [
                     SizedBox(
-                      width: 110,
+                      width: 180,
                       child: Center(child: _Flag(row.flag, height: flagHeight)),
                     ),
                     Expanded(
@@ -400,7 +400,7 @@ class _Flag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: height * 82 / 94,
+      width: height * 3 / 2,
       height: height,
       child: CustomPaint(painter: _FlagPainter(kind)),
     );
