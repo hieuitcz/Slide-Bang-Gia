@@ -122,5 +122,7 @@ void main() {
     await tester.pump();
     expect(find.text('Loại tiền 5', skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
 }
