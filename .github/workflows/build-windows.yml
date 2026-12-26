@@ -25,6 +25,14 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build windows --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+      - name: Bundle VC++ runtime DLLs (may chua co VC++ van chay duoc)
+        run: |
+          $dst = "build\windows\x64\runner\Release"
+          foreach ($dll in @("msvcp140.dll","vcruntime140.dll","vcruntime140_1.dll","concrt140.dll")) {
+            $src = "C:\Windows\System32\$dll"
+            if (Test-Path $src) { Copy-Item $src $dst; Write-Host "copied $dll" }
+            elseif ($dll -ne "concrt140.dll") { throw "Missing $src on runner" }
+          }
       - name: Build installer (Inno Setup)
         run: |
           choco install innosetup -y
