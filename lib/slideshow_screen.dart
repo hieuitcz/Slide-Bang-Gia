@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'autostart.dart';
+import 'cap_nhat.dart';
 import 'display_geometry.dart';
 import 'ios_theme.dart';
 import 'rate_board.dart';
@@ -254,6 +255,7 @@ class _SettingsFormState extends State<_SettingsForm> {
   WindowMode _mode = WindowMode.settings;
   int _presentDisplayIndex = 0;
   bool? _taskbarHidden;
+  bool _checkingUpdate = false;
 
   @override
   void initState() {
@@ -384,6 +386,58 @@ class _SettingsFormState extends State<_SettingsForm> {
         currencies: currencies,
       ),
     );
+  }
+
+  /// Kiểm tra cập nhật: có bản mới thì hỏi, đồng ý thì tải bộ cài
+  /// và cài đè, app tự mở lại.
+  Future<void> _checkUpdate() async {
+    if (_checkingUpdate) return;
+    setState(() => _checkingUpdate = true);
+    try {
+      final info = await checkForUpdate();
+      if (!mounted) return;
+      if (info == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Đã là bản mới nhất.')));
+        return;
+      }
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Có bản mới'),
+          content: Text(
+            'Bản windows-${info.number} đã có sẵn (bản hiện tại windows-$currentBuildNumber). Cập nhật ngay?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Để sau'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Cập nhật ngay'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Đang tải bản mới…')));
+      final installer = await downloadInstaller(info);
+      await launchInstallerAndExit(installer.path);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Kiểm tra cập nhật chưa được — xem lại mạng.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
   }
 
   String _displayModeTitle() {
@@ -701,6 +755,21 @@ class _SettingsFormState extends State<_SettingsForm> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
+                _SettingsRow(
+                  icon: Icons.system_update,
+                  tint: iosIndigo,
+                  title: 'Kiểm tra cập nhật',
+                  subtitle: 'Bản hiện tại: windows-$currentBuildNumber',
+                  trailing: _checkingUpdate
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chevron_right, color: iosSecondary),
+                  onTap: _checkUpdate,
+                ),
+                const _RowDivider(),
                 _SettingsRow(
                   icon: Icons.keyboard_arrow_down,
                   tint: iosTeal,

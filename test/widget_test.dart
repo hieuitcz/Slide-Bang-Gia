@@ -124,6 +124,6 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     // Cho timer chẩn đoán màn hình (150ms) chạy hết.
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 5));
   });
 }
