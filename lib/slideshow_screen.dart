@@ -133,38 +133,43 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
         onHideToTray: () => systemTray.hideToTray(),
       );
     }
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: GestureDetector(
-        onSecondaryTap: _openSettings,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            RateBoard(settings: _settings, date: _today),
-            if (_showHint)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 24,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Esc: Cài đặt tỉ giá  ·  Alt+F4: thu xuống khay',
-                      style: TextStyle(fontSize: 13, color: Colors.white),
+    // Scaffold bọc màn chiếu: thiếu Material/Scaffold thì Text
+    // dính style debug gạch vàng dưới chữ.
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: GestureDetector(
+          onSecondaryTap: _openSettings,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RateBoard(settings: _settings, date: _today),
+              if (_showHint)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 24,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'Esc: Cài đặt tỉ giá  ·  Alt+F4: thu xuống khay',
+                        style: TextStyle(fontSize: 13, color: Colors.white),
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -315,7 +320,32 @@ class _SettingsFormState extends State<_SettingsForm> {
   }
 
   void _addCurrency() {
-    setState(() => _currencies.add(_CurrencyEdit.empty()));
+    setState(() {
+      final used = {
+        for (final c in _currencies) c.codeController.text.trim().toUpperCase(),
+      };
+      CurrencyPreset? next;
+      for (final preset in currencyPresets) {
+        if (!used.contains(preset.code)) {
+          next = preset;
+          break;
+        }
+      }
+      _currencies.add(
+        next == null ? _CurrencyEdit.empty() : _CurrencyEdit.fromPreset(next),
+      );
+    });
+  }
+
+  /// Chọn loại tiền có sẵn thì tự điền tên/mã/số lượng/cờ;
+  /// chọn Tự nhập (null) thì giữ nguyên chữ đang có để sửa tay.
+  void _onPresetChanged(int index, String? presetCode) {
+    setState(() {
+      final edit = _currencies[index];
+      edit.presetCode = presetCode;
+      final preset = presetCode == null ? null : presetForCode(presetCode);
+      if (preset != null) edit.applyPreset(preset);
+    });
   }
 
   void _deleteCurrency(int index) {
@@ -574,6 +604,7 @@ class _SettingsFormState extends State<_SettingsForm> {
                     edit: _currencies[i],
                     isFirst: i == 0,
                     isLast: i == _currencies.length - 1,
+                    onPresetChanged: (code) => _onPresetChanged(i, code),
                     onFlagChanged: (flag) =>
                         setState(() => _currencies[i].flag = flag),
                     onMoveUp: () => _moveCurrency(i, -1),
@@ -914,7 +945,8 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-/// Trạng thái sửa 1 loại tiền trong Cài đặt: các ô nhập + cờ đã chọn.
+/// Trạng thái sửa 1 loại tiền trong Cài đặt: loại tiền có sẵn đã
+/// chọn ([presetCode], null = tự nhập) + các ô nhập + cờ.
 class _CurrencyEdit {
   final TextEditingController nameController;
   final TextEditingController codeController;
@@ -922,6 +954,7 @@ class _CurrencyEdit {
   final TextEditingController buyController;
   final TextEditingController sellController;
   String flag;
+  String? presetCode;
 
   _CurrencyEdit({
     required this.nameController,
@@ -930,17 +963,31 @@ class _CurrencyEdit {
     required this.buyController,
     required this.sellController,
     required this.flag,
+    this.presetCode,
   });
 
+  /// Mã khớp loại tiền có sẵn thì dropdown hiện đúng loại đó và
+  /// tên/mã/số lượng/cờ lấy theo mẫu; không khớp thì tự nhập.
   factory _CurrencyEdit.fromRate(CurrencyRate rate) {
-    return _CurrencyEdit(
+    final preset = presetForCode(rate.code);
+    final edit = _CurrencyEdit(
       nameController: TextEditingController(text: rate.name),
       codeController: TextEditingController(text: rate.code),
       amountController: TextEditingController(text: '${rate.amount}'),
       buyController: TextEditingController(text: formatRate(rate.buy)),
       sellController: TextEditingController(text: formatRate(rate.sell)),
       flag: isKnownFlag(rate.flag) ? rate.flag : 'none',
+      presetCode: preset?.code,
     );
+    if (preset != null) edit.applyPreset(preset);
+    return edit;
+  }
+
+  factory _CurrencyEdit.fromPreset(CurrencyPreset preset) {
+    final edit = _CurrencyEdit.empty();
+    edit.presetCode = preset.code;
+    edit.applyPreset(preset);
+    return edit;
   }
 
   factory _CurrencyEdit.empty() {
@@ -952,6 +999,16 @@ class _CurrencyEdit {
       sellController: TextEditingController(),
       flag: 'none',
     );
+  }
+
+  bool get isCustom => presetCode == null;
+
+  /// Tự điền tên/mã/số lượng/cờ theo loại tiền có sẵn.
+  void applyPreset(CurrencyPreset preset) {
+    nameController.text = preset.name;
+    codeController.text = preset.code;
+    amountController.text = '${preset.amount}';
+    flag = preset.flag;
   }
 
   void dispose() {
@@ -1020,6 +1077,52 @@ class _LabeledField extends StatelessWidget {
   }
 }
 
+/// Dropdown có nhãn phía trên, cùng kiểu ô nhập của Cài đặt.
+class _LabeledDropdown extends StatelessWidget {
+  final String label;
+  final String value;
+  final List<DropdownMenuItem<String>> items;
+  final ValueChanged<String?> onChanged;
+  const _LabeledDropdown({
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: iosSecondary)),
+        const SizedBox(height: 4),
+        Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: iosPageBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: iosLabel,
+              ),
+              items: items,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// 1 dòng sửa thông tin cửa hàng: nhãn + ô nhập hết chiều ngang.
 class _TextEditRow extends StatelessWidget {
   final String label;
@@ -1069,13 +1172,15 @@ class _SmallIconButton extends StatelessWidget {
   }
 }
 
-/// Khối sửa 1 loại tiền: tên/mã/số lượng, cờ, giá mua/bán,
-/// nút lên/xuống/xóa.
+/// Khối sửa 1 loại tiền: dropdown chọn loại tiền có sẵn (tự điền
+/// tên/mã/số lượng/cờ) hoặc Tự nhập để gõ tay; giá mua/bán 2 ô
+/// bằng nhau; nút lên/xuống/xóa.
 class _CurrencyEditBlock extends StatelessWidget {
   final int index;
   final _CurrencyEdit edit;
   final bool isFirst;
   final bool isLast;
+  final ValueChanged<String?> onPresetChanged;
   final ValueChanged<String> onFlagChanged;
   final VoidCallback onMoveUp;
   final VoidCallback onMoveDown;
@@ -1085,6 +1190,7 @@ class _CurrencyEditBlock extends StatelessWidget {
     required this.edit,
     required this.isFirst,
     required this.isLast,
+    required this.onPresetChanged,
     required this.onFlagChanged,
     required this.onMoveUp,
     required this.onMoveDown,
@@ -1128,85 +1234,77 @@ class _CurrencyEditBlock extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _LabeledField(
-                  label: 'Tên hiện trên bảng',
-                  controller: edit.nameController,
-                  hint: 'Ví dụ: Japonský jen',
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 76,
-                child: _LabeledField(
-                  label: 'Mã',
-                  controller: edit.codeController,
-                  center: true,
-                  hint: 'JPY',
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 76,
-                child: _LabeledField(
-                  label: 'Số lượng',
-                  controller: edit.amountController,
-                  numeric: true,
-                  center: true,
-                ),
-              ),
+          _LabeledDropdown(
+            label: 'Loại tiền',
+            value: edit.presetCode ?? 'custom',
+            items: [
+              for (final preset in currencyPresets)
+                DropdownMenuItem(value: preset.code, child: Text(preset.label)),
+              const DropdownMenuItem(value: 'custom', child: Text('Tự nhập…')),
             ],
+            onChanged: (value) =>
+                onPresetChanged(value == 'custom' ? null : value),
           ),
+          if (edit.isCustom) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _LabeledField(
+                    label: 'Tên hiện trên bảng',
+                    controller: edit.nameController,
+                    hint: 'Ví dụ: Japonský jen',
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _LabeledField(
+                    label: 'Mã',
+                    controller: edit.codeController,
+                    center: true,
+                    hint: 'JPY',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _LabeledField(
+                    label: 'Số lượng',
+                    controller: edit.amountController,
+                    numeric: true,
+                    center: true,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _LabeledDropdown(
+                    label: 'Cờ',
+                    value: edit.flag,
+                    items: [
+                      for (final option in flagOptions)
+                        DropdownMenuItem(
+                          value: option.code,
+                          child: Text(option.label),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) onFlagChanged(value);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Cờ',
-                      style: TextStyle(fontSize: 12, color: iosSecondary),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: iosPageBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: edit.flag,
-                          isExpanded: true,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: iosLabel,
-                          ),
-                          items: [
-                            for (final option in flagOptions)
-                              DropdownMenuItem(
-                                value: option.code,
-                                child: Text(option.label),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) onFlagChanged(value);
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 92,
                 child: _LabeledField(
                   label: 'Mua',
                   controller: edit.buyController,
@@ -1216,8 +1314,7 @@ class _CurrencyEditBlock extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              SizedBox(
-                width: 92,
+              Expanded(
                 child: _LabeledField(
                   label: 'Bán',
                   controller: edit.sellController,

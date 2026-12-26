@@ -148,6 +148,9 @@ const List<FlagOption> flagOptions = [
   FlagOption('ro', 'Rumani'),
   FlagOption('tr', 'Thổ Nhĩ Kỳ'),
   FlagOption('cn', 'Trung Quốc'),
+  FlagOption('dk', 'Đan Mạch'),
+  FlagOption('se', 'Thụy Điển'),
+  FlagOption('no', 'Na Uy'),
 ];
 
 /// true khi [code] là 1 mã cờ trong [flagOptions].
@@ -215,6 +218,54 @@ class CurrencyRate {
       flag: flag is String && isKnownFlag(flag) ? flag : 'none',
     );
   }
+}
+
+/// 1 loại tiền có sẵn để chọn trong Cài đặt — chọn là tự điền
+/// tên/mã/số lượng/cờ, khỏi đánh tay. Giá mua/bán vẫn nhập riêng.
+class CurrencyPreset {
+  final String name;
+  final String code;
+  final int amount;
+  final String flag;
+  const CurrencyPreset({
+    required this.name,
+    required this.code,
+    this.amount = 1,
+    required this.flag,
+  });
+
+  /// Nhãn hiện trong dropdown, vd 'EUR — Euro'.
+  String get label => '$code — $name';
+}
+
+/// Danh sách loại tiền có sẵn trong Cài đặt.
+const List<CurrencyPreset> currencyPresets = [
+  CurrencyPreset(name: 'Euro', code: 'EUR', flag: 'eu'),
+  CurrencyPreset(name: 'Americký dolar', code: 'USD', flag: 'us'),
+  CurrencyPreset(name: 'Anglická libra', code: 'GBP', flag: 'uk'),
+  CurrencyPreset(name: 'Švýcarský frank', code: 'CHF', flag: 'ch'),
+  CurrencyPreset(name: 'Australský dolar', code: 'AUD', flag: 'au'),
+  CurrencyPreset(name: 'Kanadský dolar', code: 'CAD', flag: 'ca'),
+  CurrencyPreset(name: 'Japonský jen', code: 'JPY', amount: 100, flag: 'jp'),
+  CurrencyPreset(name: 'Polský zlotý', code: 'PLN', flag: 'pl'),
+  CurrencyPreset(name: 'Maďarský forint', code: 'HUF', amount: 100, flag: 'hu'),
+  CurrencyPreset(name: 'Ukrajinská hřivna', code: 'UAH', flag: 'ua'),
+  CurrencyPreset(name: 'Rumunský leu', code: 'RON', flag: 'ro'),
+  CurrencyPreset(name: 'Turecká lira', code: 'TRY', flag: 'tr'),
+  CurrencyPreset(name: 'Čínský jüan', code: 'CNY', flag: 'cn'),
+  CurrencyPreset(name: 'Dánská koruna', code: 'DKK', flag: 'dk'),
+  CurrencyPreset(name: 'Švédská koruna', code: 'SEK', flag: 'se'),
+  CurrencyPreset(name: 'Norská koruna', code: 'NOK', flag: 'no'),
+];
+
+/// Loại tiền có sẵn khớp [code] (không phân biệt hoa/thường),
+/// không khớp thì null (coi như tự nhập).
+CurrencyPreset? presetForCode(String code) {
+  final normalized = code.trim().toUpperCase();
+  for (final preset in currencyPresets) {
+    if (preset.code == normalized) return preset;
+  }
+  return null;
 }
 
 /// 4 loại tiền mặc định của bảng TONY POTRAVINY.

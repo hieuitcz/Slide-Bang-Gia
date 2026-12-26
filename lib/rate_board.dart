@@ -13,6 +13,29 @@ const _navy = Color(0xFF101236);
 const _cyan = Color(0xFF46BEDC);
 const _headerBg = Color(0xFFEEF0F8);
 
+/// Kẻ dọc phân cột của bảng (trắng mờ) — khớp kẻ ngang giữa các dòng.
+const _columnBorder = BorderSide(color: Color(0xFFDCDCE6), width: 2);
+
+/// 1 ô cột của bảng: kẻ dọc ở viền trái (trừ cột đầu) để bảng
+/// thành ô kẻ rõ ràng: tên | mã | mua | bán.
+class _BoardCell extends StatelessWidget {
+  final double? width;
+  final bool first;
+  final Widget child;
+  const _BoardCell({this.width, this.first = false, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      decoration: first
+          ? null
+          : const BoxDecoration(border: Border(left: _columnBorder)),
+      child: child,
+    );
+  }
+}
+
 /// Bảng tỉ giá toàn màn hình, thiết kế ở khổ 1920×1080 rồi co giãn
 /// vừa màn hình chiếu, giữ đúng tỉ lệ 16:9. Thêm nhiều loại tiền thì
 /// các dòng tự thấp lại (chia đều phần còn lại), cỡ chữ co theo.
@@ -115,23 +138,26 @@ class RateBoard extends StatelessWidget {
             ),
           if (companyId.isNotEmpty || website.isNotEmpty) ...[
             const SizedBox(height: 8),
+            // 3 cột khớp hàng 1: trái để trống, IČ căn giữa ngay
+            // dưới tên công ty, trang web căn phải.
             Row(
               children: [
+                const Expanded(child: SizedBox.shrink()),
                 Expanded(
+                  flex: 2,
                   child: _ScaledText(
                     companyId.isEmpty ? '' : 'IČ / Company ID: $companyId',
+                    alignment: Alignment.center,
+                    style: subStyle,
+                  ),
+                ),
+                Expanded(
+                  child: _ScaledText(
+                    website,
                     alignment: Alignment.centerRight,
                     style: subStyle,
                   ),
                 ),
-                if (companyId.isNotEmpty && website.isNotEmpty)
-                  const SizedBox(width: 70),
-                if (website.isNotEmpty)
-                  _ScaledText(
-                    website,
-                    alignment: Alignment.centerLeft,
-                    style: subStyle,
-                  ),
               ],
             ),
           ],
@@ -150,39 +176,52 @@ class RateBoard extends StatelessWidget {
       height: 62,
       color: _navy,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             flex: 900,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 24),
-              child: Text(
-                'Kurzovní lístek / exchange rate: ${formatBoardDate(date)}',
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+            child: _BoardCell(
+              first: true,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 24),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Kurzovní lístek / exchange rate: ${formatBoardDate(date)}',
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(
+          const _BoardCell(
             width: 330,
-            child: Text('kód měny', textAlign: TextAlign.center, style: cyan),
-          ),
-          const SizedBox(
-            width: 345,
-            child: Text(
-              'my nakupujeme / we buy',
-              textAlign: TextAlign.center,
-              style: cyan,
+            child: Center(
+              child: Text('kód měny', textAlign: TextAlign.center, style: cyan),
             ),
           ),
-          const SizedBox(
+          const _BoardCell(
             width: 345,
-            child: Text(
-              'my prodáváme / we sell',
-              textAlign: TextAlign.center,
-              style: cyan,
+            child: Center(
+              child: Text(
+                'my nakupujeme / we buy',
+                textAlign: TextAlign.center,
+                style: cyan,
+              ),
+            ),
+          ),
+          const _BoardCell(
+            width: 345,
+            child: Center(
+              child: Text(
+                'my prodáváme / we sell',
+                textAlign: TextAlign.center,
+                style: cyan,
+              ),
             ),
           ),
         ],
@@ -219,42 +258,56 @@ class RateBoard extends StatelessWidget {
           );
           final flagHeight = (h * 0.72).clamp(24.0, 94.0);
           return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 110,
-                child: Center(child: _Flag(row.flag, height: flagHeight)),
-              ),
-              Expanded(
-                flex: 790,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 20),
-                  child: _ScaledText(
-                    row.name,
-                    alignment: Alignment.centerLeft,
-                    style: white,
-                  ),
+              _BoardCell(
+                width: 900,
+                first: true,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 110,
+                      child: Center(child: _Flag(row.flag, height: flagHeight)),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 20),
+                        child: _ScaledText(
+                          row.name,
+                          alignment: Alignment.centerLeft,
+                          style: white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(
-                width: 110,
-                child: Text(
-                  '${row.amount}',
-                  textAlign: TextAlign.right,
-                  style: white.copyWith(fontSize: fontSize * 0.88),
+              _BoardCell(
+                width: 330,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 110,
+                      child: Text(
+                        '${row.amount}',
+                        textAlign: TextAlign.right,
+                        style: white.copyWith(fontSize: fontSize * 0.88),
+                      ),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 20),
+                        child: _ScaledText(
+                          '${row.code} ->>',
+                          alignment: Alignment.centerLeft,
+                          style: white.copyWith(fontSize: fontSize * 0.81),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(
-                width: 220,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 20),
-                  child: _ScaledText(
-                    '${row.code} ->>',
-                    alignment: Alignment.centerLeft,
-                    style: white.copyWith(fontSize: fontSize * 0.81),
-                  ),
-                ),
-              ),
-              SizedBox(
+              _BoardCell(
                 width: 345,
                 child: Padding(
                   padding: const EdgeInsets.only(right: 30),
@@ -265,7 +318,7 @@ class RateBoard extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(
+              _BoardCell(
                 width: 345,
                 child: Padding(
                   padding: const EdgeInsets.only(right: 30),
@@ -449,6 +502,31 @@ class _FlagPainter extends CustomPainter {
       canvas.restore();
     }
 
+    // Chữ thập Bắc Âu: thanh dọc lệch trái, thanh ngang giữa.
+    void nordicCross(Color bg, Color cross, {Color? inner}) {
+      canvas.drawRect(rect, fill(bg));
+      final cx = w * 0.36;
+      final outer = inner == null ? 0.16 : 0.24;
+      canvas.drawRect(
+        Rect.fromLTWH(cx - w * outer / 2, 0, w * outer, h),
+        fill(cross),
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(0, h / 2 - h * outer / 2, w, h * outer),
+        fill(cross),
+      );
+      if (inner != null) {
+        canvas.drawRect(
+          Rect.fromLTWH(cx - w * 0.07, 0, w * 0.14, h),
+          fill(inner),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(0, h / 2 - h * 0.07, w, h * 0.14),
+          fill(inner),
+        );
+      }
+    }
+
     switch (kind) {
       case 'eu':
         canvas.drawRect(rect, fill(const Color(0xFF003399)));
@@ -563,6 +641,16 @@ class _FlagPainter extends CustomPainter {
         ]) {
           star(Offset(w * p.dx, h * p.dy), h * 0.055, const Color(0xFFFFDE00));
         }
+      case 'dk':
+        nordicCross(const Color(0xFFC8102E), Colors.white);
+      case 'se':
+        nordicCross(const Color(0xFF006AA7), const Color(0xFFFECC00));
+      case 'no':
+        nordicCross(
+          const Color(0xFFBA0C2F),
+          Colors.white,
+          inner: const Color(0xFF00205B),
+        );
       default: // 'none' hoặc mã lạ: không vẽ cờ
         break;
     }

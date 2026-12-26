@@ -12,10 +12,11 @@ tách riêng nên các máy kia không bị đổi ảnh/giá.
   - **Thông tin cửa hàng:** tên công ty, IČ, trang web, chữ trái/phải
     trên đầu bảng, chữ cuối bảng tiếng Séc + tiếng Anh. Để trống ô
     nào thì phần đó tự ẩn trên bảng.
-  - **Loại tiền:** thêm/xóa/đổi thứ tự loại tiền; mỗi loại sửa tên,
-    mã, số lượng (1, 100 như JPY/HUF), giá mua/bán và chọn cờ
-    (EU, Mỹ, Anh, Thụy Sĩ, Úc, Canada, Nhật, Ba Lan, Hungary,
-    Ukraina, Rumani, Thổ Nhĩ Kỳ, Trung Quốc hoặc không cờ).
+  - **Loại tiền:** thêm/xóa/đổi thứ tự loại tiền; chọn loại tiền
+    có sẵn trong danh sách (EUR, USD, GBP, CHF, AUD, CAD, JPY, PLN,
+    HUF, UAH, RON, TRY, CNY, DKK, SEK, NOK) là tự điền tên, mã,
+    số lượng (JPY/HUF là 100) và cờ, chỉ nhập giá mua/bán; chọn
+    **Tự nhập…** mới phải gõ tên/mã/số lượng/cờ bằng tay.
     Thêm nhiều loại thì các dòng trên bảng tự thấp lại cho vừa màn hình.
 - Ngày trên bảng tự theo ngày hiện tại của máy.
 - Bộ cài kèm sẵn DLL Visual C++ nên máy chưa có runtime vẫn chạy.

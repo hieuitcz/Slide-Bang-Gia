@@ -275,4 +275,30 @@ void main() {
       ]);
     });
   });
+  group('currencyPresets', () {
+    test('du 16 loai, ma khong trung, co hop le', () {
+      expect(currencyPresets.length, 16);
+      expect(currencyPresets.map((p) => p.code).toSet().length, 16);
+      for (final preset in currencyPresets) {
+        expect(isKnownFlag(preset.flag), isTrue, reason: preset.code);
+        expect(preset.label, '${preset.code} — ${preset.name}');
+      }
+    });
+
+    test('JPY/HUF so luong 100, con lai 1', () {
+      expect(presetForCode('JPY')?.amount, 100);
+      expect(presetForCode('HUF')?.amount, 100);
+      expect(presetForCode('EUR')?.amount, 1);
+      expect(presetForCode('DKK')?.flag, 'dk');
+      expect(presetForCode('SEK')?.flag, 'se');
+      expect(presetForCode('NOK')?.flag, 'no');
+    });
+
+    test('presetForCode khop ma khong phan biet hoa thuong', () {
+      expect(presetForCode('eur')?.name, 'Euro');
+      expect(presetForCode(' Usd ')?.flag, 'us');
+      expect(presetForCode('XXX'), isNull);
+      expect(presetForCode(''), isNull);
+    });
+  });
 }

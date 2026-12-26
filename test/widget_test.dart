@@ -25,6 +25,8 @@ void main() {
     expect(find.text('Anglická libra'), findsOneWidget);
     expect(find.text('Švýcarský frank'), findsOneWidget);
     expect(find.text('23,00 CZK'), findsOneWidget);
+    expect(find.text('IČ / Company ID: 23142791'), findsOneWidget);
+    expect(find.text('www.prahaexchange.cz'), findsOneWidget);
     expect(find.text('26,45 CZK'), findsOneWidget);
     expect(
       find.textContaining(formatBoardDate(DateTime.now())),
@@ -32,7 +34,7 @@ void main() {
     );
   });
 
-  testWidgets('Bang 13 loai tien, an header/footer trong, khong tran', (
+  testWidgets('Bang 16 loai tien, an header/footer trong, khong tran', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1920, 1080);
@@ -52,6 +54,9 @@ void main() {
       'ro',
       'tr',
       'cn',
+      'dk',
+      'se',
+      'no',
     ];
     final settings = AppSettings(
       folder: r'C:\BangGia',
@@ -80,7 +85,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('TONY POTRAVINY s.r.o.'), findsNothing);
-    expect(find.text('Loai tien 12'), findsOneWidget);
+    expect(find.text('Loai tien 15'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);
   });
 
@@ -105,6 +110,10 @@ void main() {
     );
     expect(find.text('LOẠI TIỀN', skipOffstage: false), findsOneWidget);
     expect(find.text('Loại tiền 4', skipOffstage: false), findsOneWidget);
+    // 4 loại mặc định khớp preset: dropdown hiện mã — tên,
+    // ô nhập tay tên/mã ẩn đi.
+    expect(find.text('EUR — Euro'), findsOneWidget);
+    expect(find.text('Tên hiện trên bảng', skipOffstage: false), findsNothing);
 
     final addButton = find.text('Thêm loại tiền', skipOffstage: false);
     await tester.ensureVisible(addButton);
