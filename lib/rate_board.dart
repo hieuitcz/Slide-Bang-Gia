@@ -167,8 +167,9 @@ class RateBoard extends StatelessWidget {
   }
 
   Widget _tableHeader() {
+    // 28 de ca 3 o tieu de cung mot co chu, khong o nao bi thu nho lech.
     const cyan = TextStyle(
-      fontSize: 34,
+      fontSize: 28,
       fontWeight: FontWeight.bold,
       color: _cyan,
     );
