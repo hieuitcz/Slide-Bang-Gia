@@ -266,7 +266,7 @@ class RateBoard extends StatelessWidget {
           // (~52), thêm nhiều loại thì nhỏ dần nhưng vẫn vừa dòng.
           final h = constraints.maxHeight;
           // Càng ít loại tiền dòng càng cao, chữ càng to theo.
-          final fontSize = (h * 0.40).clamp(20.0, 60.0);
+          final fontSize = (h * 0.40).clamp(20.0, 50.0);
           final white = TextStyle(
             fontSize: fontSize,
             fontWeight: FontWeight.bold,
