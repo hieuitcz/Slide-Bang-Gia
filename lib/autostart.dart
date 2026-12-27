@@ -44,9 +44,13 @@ Future<bool> runReg(List<String> args) async {
 Future<bool> isAutostartEnabled() => runReg(autostartQueryArgs());
 
 /// Bật/tắt khởi động cùng Windows cho exe hiện tại.
+/// Tắt khi value chưa có sẵn cũng coi như xong (reg delete trả lỗi
+/// khi value không tồn tại — trước đây làm mọi lần Lưu báo
+/// "Lưu chưa xong" dù cài đặt đã lưu được).
 Future<bool> setAutostartEnabled(bool enabled) async {
   if (enabled) {
     return runReg(autostartEnableArgs(Platform.resolvedExecutable));
   }
+  if (!await isAutostartEnabled()) return true;
   return runReg(autostartDisableArgs());
 }
