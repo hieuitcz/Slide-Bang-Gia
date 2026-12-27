@@ -191,7 +191,7 @@ class RateBoard extends StatelessWidget {
                     'Kurzovní lístek / exchange rate: ${formatBoardDate(date)}',
                     alignment: Alignment.centerLeft,
                     style: const TextStyle(
-                      fontSize: 38,
+                      fontSize: 30,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
