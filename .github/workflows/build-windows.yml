@@ -38,6 +38,8 @@ jobs:
           choco install innosetup -y
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion="1.0.${{ github.run_number }}" installer.iss
           Copy-Item installer-output\SlideBangGia-Setup.exe SlideBangGia-Setup-1.0.${{ github.run_number }}.exe
+          # Ban cu (<=14) chi tim ten file windows-N khi kiem tra cap nhat
+          Copy-Item installer-output\SlideBangGia-Setup.exe SlideBangGia-Setup-windows-${{ github.run_number }}.exe
       - name: Zip the Windows bundle
         run: |
           Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath SlideBangGia-1.0.${{ github.run_number }}.zip
@@ -52,3 +54,4 @@ jobs:
           files: |
             SlideBangGia-1.0.${{ github.run_number }}.zip
             SlideBangGia-Setup-1.0.${{ github.run_number }}.exe
+            SlideBangGia-Setup-windows-${{ github.run_number }}.exe
