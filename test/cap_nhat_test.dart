@@ -12,7 +12,7 @@ void main() {
             'browser_download_url': 'https://x/zip',
           },
           {
-            'name': 'SlideBangGia-Setup-windows-9.exe',
+            'name': 'SlideBangGia-Setup-1.0.9.exe',
             'browser_download_url': 'https://x/exe',
           },
         ],

@@ -186,10 +186,11 @@ class RateBoard extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 24),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
+                  child: _ScaledText(
                     'Kurzovní lístek / exchange rate: ${formatBoardDate(date)}',
+                    alignment: Alignment.centerLeft,
                     style: const TextStyle(
-                      fontSize: 32,
+                      fontSize: 38,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -200,27 +201,40 @@ class RateBoard extends StatelessWidget {
           ),
           const _BoardCell(
             width: 330,
-            child: Center(
-              child: Text('kód měny', textAlign: TextAlign.center, style: cyan),
-            ),
-          ),
-          const _BoardCell(
-            width: 345,
-            child: Center(
-              child: Text(
-                'my nakupujeme / we buy',
-                textAlign: TextAlign.center,
-                style: cyan,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Center(
+                child: _ScaledText(
+                  'kód měny',
+                  alignment: Alignment.center,
+                  style: cyan,
+                ),
               ),
             ),
           ),
           const _BoardCell(
             width: 345,
-            child: Center(
-              child: Text(
-                'my prodáváme / we sell',
-                textAlign: TextAlign.center,
-                style: cyan,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Center(
+                child: _ScaledText(
+                  'my nakupujeme / we buy',
+                  alignment: Alignment.center,
+                  style: cyan,
+                ),
+              ),
+            ),
+          ),
+          const _BoardCell(
+            width: 345,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Center(
+                child: _ScaledText(
+                  'my prodáváme / we sell',
+                  alignment: Alignment.center,
+                  style: cyan,
+                ),
               ),
             ),
           ),

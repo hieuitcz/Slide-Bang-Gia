@@ -10,6 +10,9 @@ const int currentBuildNumber = int.fromEnvironment(
   defaultValue: 1,
 );
 
+/// Số phiên bản hiện cho người dùng: 1.0.x (x là số build).
+String versionLabel(int build) => '1.0.$build';
+
 const String _latestReleaseApi =
     'https://api.github.com/repos/hieuitcz/Slide-Bang-Gia/releases/latest';
 
@@ -29,9 +32,12 @@ UpdateInfo? parseLatestRelease(dynamic release) {
   if (number == null) return null;
   final assets = release['assets'];
   if (assets is! List) return null;
-  final wanted = 'SlideBangGia-Setup-windows-$number.exe';
+  final wanted = {
+    'SlideBangGia-Setup-${versionLabel(number)}.exe',
+    'SlideBangGia-Setup-windows-$number.exe',
+  };
   for (final asset in assets) {
-    if (asset is Map && asset['name'] == wanted) {
+    if (asset is Map && wanted.contains(asset['name'])) {
       final url = asset['browser_download_url'];
       if (url is String && url.isNotEmpty) {
         return UpdateInfo(number: number, downloadUrl: url);
@@ -90,7 +96,7 @@ Future<File> downloadInstaller(
       throw HttpException('Tải về lỗi ${res?.statusCode}');
     }
     final file = File(
-      '${Directory.systemTemp.path}\\SlideBangGia-Setup-windows-${info.number}.exe',
+      '${Directory.systemTemp.path}\\SlideBangGia-Setup-${versionLabel(info.number)}.exe',
     );
     final sink = file.openWrite();
     var received = 0;

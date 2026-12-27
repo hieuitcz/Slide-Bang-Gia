@@ -437,7 +437,7 @@ class _SettingsFormState extends State<_SettingsForm> {
         builder: (ctx) => AlertDialog(
           title: const Text('Có bản mới'),
           content: Text(
-            'Bản windows-${info.number} đã có sẵn (bản hiện tại windows-$currentBuildNumber). Cập nhật ngay?',
+            'Bản ${versionLabel(info.number)} đã có sẵn (bản hiện tại ${versionLabel(currentBuildNumber)}). Cập nhật ngay?',
           ),
           actions: [
             TextButton(
@@ -790,7 +790,7 @@ class _SettingsFormState extends State<_SettingsForm> {
                   icon: Icons.system_update,
                   tint: iosIndigo,
                   title: 'Kiểm tra cập nhật',
-                  subtitle: 'Bản hiện tại: windows-$currentBuildNumber',
+                  subtitle: 'Phiên bản ${versionLabel(currentBuildNumber)}',
                   trailing: _checkingUpdate
                       ? const SizedBox(
                           width: 20,

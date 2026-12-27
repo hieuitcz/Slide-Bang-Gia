@@ -37,10 +37,10 @@ jobs:
         run: |
           choco install innosetup -y
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion="1.0.${{ github.run_number }}" installer.iss
-          Copy-Item installer-output\SlideBangGia-Setup.exe SlideBangGia-Setup-windows-${{ github.run_number }}.exe
+          Copy-Item installer-output\SlideBangGia-Setup.exe SlideBangGia-Setup-1.0.${{ github.run_number }}.exe
       - name: Zip the Windows bundle
         run: |
-          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath SlideBangGia-windows-${{ github.run_number }}.zip
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath SlideBangGia-1.0.${{ github.run_number }}.zip
       # Khong dung upload-artifact nua: tai khoan da het han muc luu
       # artifact cua GitHub (run #6 loi "Artifact storage quota has
       # been hit" o dung buoc nay, du build + installer da xong).
@@ -48,7 +48,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-${{ github.run_number }}
-          name: Slide Bang Gia Windows build ${{ github.run_number }}
+          name: Slide Bang Gia 1.0.${{ github.run_number }}
           files: |
-            SlideBangGia-windows-${{ github.run_number }}.zip
-            SlideBangGia-Setup-windows-${{ github.run_number }}.exe
+            SlideBangGia-1.0.${{ github.run_number }}.zip
+            SlideBangGia-Setup-1.0.${{ github.run_number }}.exe
