@@ -313,15 +313,11 @@ class RateBoard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 20),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: _ScaledText(
-                              '${row.code} ->>',
-                              alignment: Alignment.centerLeft,
-                              style: white.copyWith(fontSize: fontSize * 0.88),
-                            ),
+                        child: Center(
+                          child: _ScaledText(
+                            '${row.code} ->>',
+                            alignment: Alignment.center,
+                            style: white.copyWith(fontSize: fontSize * 0.88),
                           ),
                         ),
                       ),
@@ -332,10 +328,10 @@ class RateBoard extends StatelessWidget {
               _BoardCell(
                 width: 345,
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 30),
+                  padding: const EdgeInsets.only(left: 30),
                   child: _ScaledText(
                     '${formatRate(row.buy)} CZK',
-                    alignment: Alignment.centerRight,
+                    alignment: Alignment.centerLeft,
                     style: white,
                   ),
                 ),
@@ -343,10 +339,10 @@ class RateBoard extends StatelessWidget {
               _BoardCell(
                 width: 345,
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 30),
+                  padding: const EdgeInsets.only(left: 30),
                   child: _ScaledText(
                     '${formatRate(row.sell)} CZK',
-                    alignment: Alignment.centerRight,
+                    alignment: Alignment.centerLeft,
                     style: white,
                   ),
                 ),
